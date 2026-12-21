@@ -1,0 +1,4 @@
+interface:
+  display_name: "SQL 生成 Go REST API"
+  short_description: "根据建表 SQL 生成 Go 后端项目，支持增删改查、条件分页、软删除和外键校验"
+  default_prompt: "使用 $sql-to-gin-restfulapi-scaffold 根据我的 schema.sql 生成可运行的 Go API 项目，落实软删除和外键规则，验证 CRUD 和条件分页。"

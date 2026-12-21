@@ -1,0 +1,67 @@
+[
+  {
+    "name": "success",
+    "language": "en",
+    "code": 20000,
+    "status": 200,
+    "locale": "en",
+    "message": "Success"
+  },
+  {
+    "name": "created",
+    "language": "zh-CN",
+    "code": 20100,
+    "status": 201,
+    "locale": "zh-CN",
+    "message": "创建成功"
+  },
+  {
+    "name": "forbidden",
+    "language": "en-US",
+    "code": 40300,
+    "status": 403,
+    "locale": "en",
+    "message": "Forbidden"
+  },
+  {
+    "name": "missing",
+    "language": "zh-CN",
+    "code": 40400,
+    "status": 404,
+    "locale": "zh-CN",
+    "message": "资源不存在"
+  },
+  {
+    "name": "language weights",
+    "language": "zh-CN;q=0.3,en;q=0.8",
+    "code": 40400,
+    "status": 404,
+    "locale": "en",
+    "message": "Resource not found"
+  },
+  {
+    "name": "fallback",
+    "language": "fr",
+    "code": 40400,
+    "status": 404,
+    "locale": "zh-CN",
+    "message": "资源不存在"
+  },
+  {
+    "name": "field error",
+    "language": "en",
+    "code": 40001,
+    "status": 400,
+    "locale": "en",
+    "message": "Validation failed",
+    "detail": "This field is required"
+  },
+  {
+    "name": "missing reference",
+    "language": "zh-CN",
+    "code": 42201,
+    "status": 422,
+    "locale": "zh-CN",
+    "message": "关联数据不存在或不可用"
+  }
+]

@@ -1,0 +1,30 @@
+package patch_test
+
+import (
+	"encoding/json"
+	"testing"
+	"{{MODULE}}/internal/shared/patch"
+	"{{MODULE}}/test/testutil"
+)
+
+func TestField(t *testing.T) {
+	type sample struct {
+		Name                          string
+		Input                         json.RawMessage
+		Present, Null, Value, Invalid bool
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "common/patch.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			var payload struct {
+				Active patch.Field[bool] `json:"active"`
+			}
+			err := json.Unmarshal(tc.Input, &payload)
+			if (err != nil) != tc.Invalid {
+				t.Fatalf("unexpected decode result: %v", err)
+			}
+			if err == nil && (payload.Active.Present != tc.Present || payload.Active.Null != tc.Null || payload.Active.Value != tc.Value) {
+				t.Fatalf("got %+v", payload.Active)
+			}
+		})
+	}
+}

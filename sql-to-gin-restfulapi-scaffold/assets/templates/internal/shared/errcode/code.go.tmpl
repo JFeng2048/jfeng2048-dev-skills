@@ -1,0 +1,47 @@
+package errcode
+
+import "net/http"
+
+type Code int
+
+const (
+	OK               Code = 20000
+	Created          Code = 20100
+	BadRequest       Code = 40000
+	Validation       Code = 40001
+	InvalidJSON      Code = 40002
+	Unauthorized     Code = 40100
+	Expired          Code = 40101
+	InvalidToken     Code = 40102
+	Forbidden        Code = 40300
+	PermissionDenied Code = 40301
+	NotFound         Code = 40400
+	RouteNotFound    Code = 40401
+	MethodNotAllowed Code = 40500
+	Conflict         Code = 40900
+	Duplicate        Code = 40901
+	Referenced       Code = 40902
+	VersionConflict  Code = 40903
+	Unprocessable    Code = 42200
+	InvalidReference Code = 42201
+	RateLimited      Code = 42900
+	Internal         Code = 50000
+	Unavailable      Code = 50300
+)
+
+// Registered returns a fresh list for validation and documentation.
+func Registered() []Code {
+	return []Code{
+		OK, Created, BadRequest, Validation, InvalidJSON,
+		Unauthorized, Expired, InvalidToken, Forbidden, PermissionDenied,
+		NotFound, RouteNotFound, MethodNotAllowed, Conflict, Duplicate,
+		Referenced, VersionConflict, Unprocessable, InvalidReference,
+		RateLimited, Internal, Unavailable,
+	}
+}
+
+func (c Code) Status() int { return int(c) / 100 }
+
+func (c Code) Valid() bool {
+	return c >= 20000 && c <= 59999 && http.StatusText(c.Status()) != ""
+}

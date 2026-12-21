@@ -1,0 +1,7 @@
+[
+  {"name":"absent","input":{}},
+  {"name":"clear","input":{"active":null},"present":true,"null":true},
+  {"name":"false","input":{"active":false},"present":true},
+  {"name":"true","input":{"active":true},"present":true,"value":true},
+  {"name":"wrong type","input":{"active":"false"},"invalid":true}
+]

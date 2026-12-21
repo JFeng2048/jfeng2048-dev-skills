@@ -1,0 +1,35 @@
+package pagination
+
+import (
+	"errors"
+	"math"
+	"net/url"
+	"strconv"
+)
+
+var ErrInvalid = errors.New("invalid pagination")
+
+type Limits struct{ DefaultSize, MaxSize int }
+type Page struct{ Number, Size, Offset int }
+
+func (l Limits) Parse(q url.Values) (Page, error) {
+	read := func(key string, fallback int) int {
+		v, ok := q[key]
+		if !ok {
+			return fallback
+		}
+		if len(v) != 1 {
+			return 0
+		}
+		n, err := strconv.Atoi(v[0])
+		if err != nil {
+			return 0
+		}
+		return n
+	}
+	n, size := read("page", 1), read("page_size", l.DefaultSize)
+	if n < 1 || size < 1 || size > l.MaxSize || (n-1) > math.MaxInt/size {
+		return Page{}, ErrInvalid
+	}
+	return Page{Number: n, Size: size, Offset: (n - 1) * size}, nil
+}

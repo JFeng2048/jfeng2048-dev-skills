@@ -1,0 +1,60 @@
+package response_test
+
+import (
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	"{{MODULE}}/internal/middleware"
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/response"
+	"{{MODULE}}/test/testutil"
+)
+
+func TestResponse(t *testing.T) {
+	w, err := response.New("zh-CN", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type sample struct {
+		Name, Language, Locale, Message, Detail string
+		Code                                    errcode.Code
+		Status                                  int
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "common/response.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			r := gin.New()
+			r.Use(middleware.RequestID)
+			r.GET("/", func(c *gin.Context) {
+				var fields []response.Field
+				if tc.Detail != "" {
+					fields = append(fields, response.Field{Name: "name", Rule: "required"})
+				}
+				w.Write(c, tc.Code, response.NewPage[string](nil, 1, 10, 0), fields...)
+			})
+			req := httptest.NewRequest("GET", "/", nil)
+			req.Header.Set("Accept-Language", tc.Language)
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			var out response.Response[*response.PageData[string]]
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != tc.Status || out.Code != tc.Code || out.Message != tc.Message ||
+				out.Timestamp <= 0 || out.RequestID == "" || rec.Header().Get("X-Request-ID") != out.RequestID ||
+				rec.Header().Get("Content-Language") != tc.Locale {
+				t.Fatalf("status %d, body %s", rec.Code, rec.Body.String())
+			}
+			if tc.Detail != "" && (len(out.Errors) != 1 || out.Errors[0].Message != tc.Detail || out.Errors[0].Rule != "required") {
+				t.Fatal(out.Errors)
+			}
+			if tc.Status >= 400 && out.Data != nil {
+				t.Fatal("unexpected error payload")
+			}
+			if tc.Status == 200 && (out.Data == nil || out.Data.List == nil) {
+				t.Fatal("missing list array")
+			}
+		})
+	}
+}

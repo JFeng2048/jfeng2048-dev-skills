@@ -1,0 +1,53 @@
+package auth
+
+import (
+	"errors"
+	"time"
+
+	"github.com/golang-jwt/jwt/v5"
+)
+
+type Tokens struct {
+	key              []byte
+	issuer, audience string
+	ttl              time.Duration
+}
+
+// Supply a random secret of at least 32 bytes from the secret provider.
+func NewTokens(key []byte, issuer, audience string, ttl time.Duration) (*Tokens, error) {
+	if len(key) < 32 || issuer == "" || audience == "" || ttl < time.Second {
+		return nil, errors.New("invalid access token configuration")
+	}
+	return &Tokens{append([]byte(nil), key...), issuer, audience, ttl}, nil
+}
+
+type AccessClaims struct {
+	Kind string `json:"token_use"`
+	jwt.RegisteredClaims
+}
+
+func (t *Tokens) Issue(subject, id string) (string, error) {
+	if subject == "" || id == "" {
+		return "", errors.New("missing subject or token id")
+	}
+	now := time.Now()
+	claims := AccessClaims{Kind: "access", RegisteredClaims: jwt.RegisteredClaims{
+		Subject: subject, ID: id, Issuer: t.issuer, Audience: jwt.ClaimStrings{t.audience},
+		IssuedAt: jwt.NewNumericDate(now), ExpiresAt: jwt.NewNumericDate(now.Add(t.ttl)),
+	}}
+	return jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(t.key)
+}
+
+func (t *Tokens) Verify(raw string) (*AccessClaims, error) {
+	claims := &AccessClaims{}
+	token, err := jwt.ParseWithClaims(raw, claims, func(*jwt.Token) (any, error) { return t.key, nil },
+		jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg()}),
+		jwt.WithIssuer(t.issuer), jwt.WithAudience(t.audience), jwt.WithIssuedAt(), jwt.WithExpirationRequired())
+	if err != nil {
+		return nil, err
+	}
+	if !token.Valid || claims.Kind != "access" || claims.Subject == "" || claims.ID == "" || claims.IssuedAt == nil {
+		return nil, jwt.ErrTokenInvalidClaims
+	}
+	return claims, nil
+}

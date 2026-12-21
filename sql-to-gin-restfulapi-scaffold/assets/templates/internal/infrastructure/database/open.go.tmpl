@@ -1,0 +1,50 @@
+package database
+
+import (
+	"context"
+	"errors"
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+	"gorm.io/gorm/logger"
+	"time"
+)
+
+type Config struct {
+	Dialect, DSN          string
+	MaxOpen, MaxIdle      int
+	Lifetime, PingTimeout time.Duration
+}
+
+func Open(ctx context.Context, cfg Config, log logger.Interface) (*gorm.DB, error) {
+	if cfg.MaxOpen < 1 || cfg.MaxIdle < 0 || cfg.MaxIdle > cfg.MaxOpen || cfg.PingTimeout <= 0 || cfg.Lifetime <= 0 || cfg.DSN == "" || log == nil {
+		return nil, errors.New("invalid database configuration")
+	}
+	var dialector gorm.Dialector
+	switch cfg.Dialect {
+	case "mysql":
+		dialector = mysql.Open(cfg.DSN)
+	case "postgres", "postgresql":
+		dialector = postgres.Open(cfg.DSN)
+	default:
+		return nil, errors.New("unknown database dialect")
+	}
+	db, err := gorm.Open(dialector, &gorm.Config{Logger: log, DisableAutomaticPing: true})
+	if err != nil {
+		return nil, err
+	}
+	pool, err := db.DB()
+	if err != nil {
+		return nil, err
+	}
+	pool.SetMaxOpenConns(cfg.MaxOpen)
+	pool.SetMaxIdleConns(cfg.MaxIdle)
+	pool.SetConnMaxLifetime(cfg.Lifetime)
+	ctx, cancel := context.WithTimeout(ctx, cfg.PingTimeout)
+	defer cancel()
+	if err = pool.PingContext(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return db, nil
+}

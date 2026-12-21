@@ -1,0 +1,60 @@
+package middleware
+
+import (
+	"crypto/rand"
+	"encoding/hex"
+	"errors"
+	"net/http"
+	"strings"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"{{MODULE}}/internal/shared/auth"
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/response"
+)
+
+func RequestID(c *gin.Context) {
+	var buf [16]byte
+	rand.Read(buf[:])
+	id := hex.EncodeToString(buf[:])
+	c.Header("X-Request-ID", id)
+	c.Set("request_id", id)
+	c.Next()
+}
+
+func Routing(r *gin.Engine, w *response.Writer) {
+	r.HandleMethodNotAllowed = true
+	r.NoRoute(func(c *gin.Context) { w.Write(c, errcode.RouteNotFound, nil) })
+	r.NoMethod(func(c *gin.Context) { w.Write(c, errcode.MethodNotAllowed, nil) })
+}
+
+func RequireAccess(t *auth.Tokens, w *response.Writer) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		parts := strings.Fields(c.GetHeader("Authorization"))
+		if len(parts) != 2 || !strings.EqualFold(parts[0], "Bearer") {
+			c.Header("WWW-Authenticate", "Bearer")
+			w.Write(c, errcode.Unauthorized, nil)
+			return
+		}
+		claims, err := t.Verify(parts[1])
+		if err != nil {
+			c.Header("WWW-Authenticate", `Bearer error="invalid_token"`)
+			code := errcode.InvalidToken
+			if errors.Is(err, jwt.ErrTokenExpired) {
+				code = errcode.Expired
+			}
+			w.Write(c, code, nil)
+			return
+		}
+		c.Set("access_claims", claims)
+		c.Next()
+	}
+}
+
+func MaxBody(bytes int64) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Request.Body = http.MaxBytesReader(c.Writer, c.Request.Body, bytes)
+		c.Next()
+	}
+}

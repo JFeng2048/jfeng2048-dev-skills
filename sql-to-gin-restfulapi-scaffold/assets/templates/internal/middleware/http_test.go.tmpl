@@ -1,0 +1,85 @@
+package middleware_test
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/golang-jwt/jwt/v5"
+	"{{MODULE}}/internal/middleware"
+	"{{MODULE}}/internal/shared/auth"
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/response"
+	"{{MODULE}}/test/testutil"
+)
+
+func TestAccess(t *testing.T) {
+	key := make([]byte, 32)
+	rand.Read(key)
+	tokens, err := auth.NewTokens(key, "test", "api", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	w, err := response.New("zh-CN", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	r := gin.New()
+	r.Use(middleware.RequestID)
+	r.GET("/", middleware.RequireAccess(tokens, w), func(c *gin.Context) {
+		if c.MustGet("access_claims").(*auth.AccessClaims).Subject != "user" {
+			t.Fatal("unexpected identity")
+		}
+		w.Write(c, errcode.OK, nil)
+	})
+	type sample struct {
+		Name, Token string
+		Status      int
+		Code        errcode.Code
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "common/jwt.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			var raw string
+			var err error
+			switch tc.Token {
+			case "valid":
+				raw, err = tokens.Issue("user", "id")
+			case "other", "expired":
+				now := time.Now()
+				aud, exp := "api", now.Add(-time.Minute)
+				if tc.Token == "other" {
+					aud, exp = "another", now.Add(time.Minute)
+				}
+				claims := auth.AccessClaims{Kind: "access", RegisteredClaims: jwt.RegisteredClaims{
+					Subject: "user", ID: "id", Issuer: "test", Audience: jwt.ClaimStrings{aud},
+					IssuedAt: jwt.NewNumericDate(now.Add(-2 * time.Minute)), ExpiresAt: jwt.NewNumericDate(exp),
+				}}
+				raw, err = jwt.NewWithClaims(jwt.SigningMethodHS256, claims).SignedString(key)
+			case "missing":
+			case "malformed":
+				raw = "invalid"
+			default:
+				t.Fatal("unknown test token")
+			}
+			if err != nil {
+				t.Fatal(err)
+			}
+			req := httptest.NewRequest("GET", "/", nil)
+			if raw != "" {
+				req.Header.Set("Authorization", "Bearer "+raw)
+			}
+			rec := httptest.NewRecorder()
+			r.ServeHTTP(rec, req)
+			var out response.Response[any]
+			if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+				t.Fatal(err)
+			}
+			if rec.Code != tc.Status || out.Code != tc.Code {
+				t.Fatalf("%d %s", rec.Code, rec.Body.String())
+			}
+		})
+	}
+}

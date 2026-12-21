@@ -1,0 +1,24 @@
+package patch
+
+import (
+	"bytes"
+	"encoding/json"
+)
+
+// Field is an input-only PATCH field. Decode each request into a fresh DTO.
+type Field[T any] struct {
+	Present bool
+	Null    bool
+	Value   T
+}
+
+func (f *Field[T]) UnmarshalJSON(raw []byte) error {
+	next := Field[T]{Present: true, Null: bytes.Equal(bytes.TrimSpace(raw), []byte("null"))}
+	if !next.Null {
+		if err := json.Unmarshal(raw, &next.Value); err != nil {
+			return err
+		}
+	}
+	*f = next
+	return nil
+}

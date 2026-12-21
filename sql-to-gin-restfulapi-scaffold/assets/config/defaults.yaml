@@ -1,0 +1,32 @@
+# 项目已有约定或用户指定的值优先。auto 表示根据 DDL 和设计文档推导。
+project:
+  module: auto
+  http: gin
+  orm: gorm
+  layout: modular_monolith
+database:
+  dialect: auto
+  table_prefix: ""
+  soft_delete: auto
+  relationships: auto
+  tables: {} # 按 schema.table 覆盖 key、active、deleted、relations、expose
+api:
+  prefix: /api/v1
+  resource: preserve_number_kebab_case
+  fields: snake_case
+  page: 1
+  page_size: 20
+  max_page_size: 100
+  code_suffix_digits: 2
+  default_language: zh-CN
+  languages: [zh-CN, en]
+features:
+  jwt: true
+  swagger: true
+  swagger_ui_environments: [development]
+  redis: false
+  rbac: false
+  docker: true
+tests:
+  data_dir: test/testdata
+  format: json

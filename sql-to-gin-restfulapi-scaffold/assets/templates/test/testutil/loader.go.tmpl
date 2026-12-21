@@ -1,0 +1,29 @@
+package testutil
+
+import (
+	"bytes"
+	"encoding/json"
+	"io"
+	"testing"
+
+	testdatafs "{{MODULE}}/test"
+)
+
+// LoadCases reads paths relative to test/testdata regardless of the caller's package.
+func LoadCases[T any](t testing.TB, path string) []T {
+	t.Helper()
+	raw, err := testdatafs.Files.ReadFile("testdata/" + path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d := json.NewDecoder(bytes.NewReader(raw))
+	d.DisallowUnknownFields()
+	var cases []T
+	if err = d.Decode(&cases); err != nil {
+		t.Fatalf("%s: %v", path, err)
+	}
+	if d.Decode(new(any)) != io.EOF || len(cases) == 0 {
+		t.Fatalf("%s: expected one nonempty case array", path)
+	}
+	return cases
+}

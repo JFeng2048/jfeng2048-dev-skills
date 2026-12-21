@@ -1,0 +1,32 @@
+[
+  {
+    "name": "valid",
+    "token": "valid",
+    "status": 200,
+    "code": 20000
+  },
+  {
+    "name": "missing",
+    "token": "missing",
+    "status": 401,
+    "code": 40100
+  },
+  {
+    "name": "invalid",
+    "token": "malformed",
+    "status": 401,
+    "code": 40102
+  },
+  {
+    "name": "wrong audience",
+    "token": "other",
+    "status": 401,
+    "code": 40102
+  },
+  {
+    "name": "expired",
+    "token": "expired",
+    "status": 401,
+    "code": 40101
+  }
+]

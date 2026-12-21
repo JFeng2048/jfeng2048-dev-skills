@@ -1,0 +1,134 @@
+package response
+
+import (
+	"embed"
+	"encoding/json"
+	"fmt"
+	"strconv"
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"golang.org/x/text/language"
+	"{{MODULE}}/internal/shared/errcode"
+)
+
+type Response[T any] struct {
+	Code      errcode.Code `json:"code"`
+	Message   string       `json:"message"`
+	Data      T            `json:"data"`
+	RequestID string       `json:"request_id"`
+	Timestamp int64        `json:"timestamp"`
+	Errors    []FieldError `json:"errors,omitempty"`
+}
+
+type FieldError struct {
+	Field   string `json:"field"`
+	Rule    string `json:"rule"`
+	Message string `json:"message"`
+}
+
+type Field struct{ Name, Rule string }
+
+type Pagination struct {
+	Page       int   `json:"page"`
+	PageSize   int   `json:"page_size"`
+	Total      int64 `json:"total"`
+	TotalPages int64 `json:"total_pages"`
+	HasNext    bool  `json:"has_next"`
+	HasPrev    bool  `json:"has_prev"`
+}
+
+type PageData[T any] struct {
+	List       []T        `json:"list"`
+	Pagination Pagination `json:"pagination"`
+}
+
+// Pass the validated, effective page and size from the same query as total.
+func NewPage[T any](list []T, page, size int, total int64) PageData[T] {
+	if list == nil {
+		list = []T{}
+	}
+	var pages int64
+	if total > 0 {
+		pages = (total-1)/int64(size) + 1
+	}
+	return PageData[T]{list, Pagination{page, size, total, pages, int64(page) < pages, page > 1}}
+}
+
+//go:embed locales/*.json
+var catalogs embed.FS
+
+type Writer struct {
+	matcher    language.Matcher
+	registered map[errcode.Code]bool
+	names      []string
+	texts      []map[string]string
+}
+
+// The first locale is the fallback. Construct once at startup.
+func New(defaultLocale string, others ...string) (*Writer, error) {
+	w := &Writer{names: append([]string{defaultLocale}, others...)}
+	var tags []language.Tag
+	for _, name := range w.names {
+		tag, err := language.Parse(name)
+		if err != nil {
+			return nil, err
+		}
+		raw, err := catalogs.ReadFile("locales/" + name + ".json")
+		if err != nil {
+			return nil, err
+		}
+		var dict map[string]string
+		if err = json.Unmarshal(raw, &dict); err != nil {
+			return nil, err
+		}
+		tags = append(tags, tag)
+		w.texts = append(w.texts, dict)
+	}
+	w.registered = make(map[errcode.Code]bool)
+	required := []string{"rule.invalid", "rule.required", "rule.unique", "rule.reference_exists"}
+	for _, code := range errcode.Registered() {
+		if !code.Valid() || w.registered[code] {
+			return nil, fmt.Errorf("invalid or duplicate business code %d", code)
+		}
+		w.registered[code] = true
+		required = append(required, strconv.Itoa(int(code)))
+	}
+	for _, key := range required {
+		if w.texts[0][key] == "" {
+			return nil, fmt.Errorf("missing default message %s", key)
+		}
+	}
+	w.matcher = language.NewMatcher(tags)
+	return w, nil
+}
+
+func (w *Writer) Write(c *gin.Context, code errcode.Code, data any, fields ...Field) {
+	key := strconv.Itoa(int(code))
+	if !w.registered[code] {
+		code, data, fields = errcode.Internal, nil, nil
+		key = strconv.Itoa(int(code))
+	}
+	_, idx := language.MatchStrings(w.matcher, c.GetHeader("Accept-Language"))
+	if w.texts[idx][key] == "" {
+		idx = 0
+	}
+	if code.Status() >= 400 {
+		data = nil
+	}
+	out := Response[any]{Code: code, Data: data, Message: w.texts[idx][key],
+		RequestID: c.Writer.Header().Get("X-Request-ID"), Timestamp: time.Now().UnixMilli()}
+	for _, f := range fields {
+		msg := w.texts[idx]["rule."+f.Rule]
+		if msg == "" {
+			msg = w.texts[0]["rule."+f.Rule]
+		}
+		if msg == "" {
+			msg = w.texts[0]["rule.invalid"]
+		}
+		out.Errors = append(out.Errors, FieldError{f.Name, f.Rule, msg})
+	}
+	c.Header("Content-Language", w.names[idx])
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	c.AbortWithStatusJSON(code.Status(), out)
+}

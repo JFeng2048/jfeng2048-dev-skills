@@ -21,7 +21,7 @@ npx skills add JFeng2048/jfeng2048-dev-skills/database-schema-designer -a codex
 | 技能 | 适合的任务 |
 | --- | --- |
 | [database-schema-designer](database-schema-designer/SKILL.md) | 从业务需求设计表、索引和约束，生成建表 SQL 与数据库设计文档 |
-| [sql-to-gin-restfulapi-scaffold](sql-to-gin-restfulapi-scaffold/SKILL.md) | 从 MySQL 或 PostgreSQL 生成 Go API，支持跨表查询、软删除、JWT、多语言响应和 Swagger |
+| [sql-to-gin-restfulapi-scaffold](sql-to-gin-restfulapi-scaffold/README.md) | 按业务分包生成 Go 三层 API，支持 MySQL / PostgreSQL、跨表事务、只读视图与原生 SQL、包内数据驱动测试 |
 | [sql-to-fastapi-restfulapi-scaffold](sql-to-fastapi-restfulapi-scaffold/SKILL.md) | 从建表 SQL 生成 FastAPI 项目，按表结构变更同步接口、测试与文档 |
 | [vue3-project-scaffold](vue3-project-scaffold/README.md) | 搭建 Vue 3 前端或拆分已有页面，集中管理样式，用 AGENTS.md 和自动检查持续维护规范 |
 | [prototype-to-android-native-app](prototype-to-android-native-app%28Fragmject%29/SKILL.md) | 从 HTML、设计稿或 PRD 生成 Kotlin 和 Jetpack Compose 多模块工程 |

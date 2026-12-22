@@ -1,0 +1,69 @@
+package resource
+
+import (
+	"context"
+	"strings"
+	"testing"
+
+	"gorm.io/driver/mysql"
+	"gorm.io/driver/postgres"
+	"gorm.io/gorm"
+
+	dto "{{MODULE}}/internal/dto/resource"
+	"{{MODULE}}/internal/shared/pagination"
+	"{{MODULE}}/test/testutil"
+)
+
+// Verify driver binding without opening a connection. Execute the SQL separately in integration tests.
+func TestListBinding(t *testing.T) {
+	type sample struct {
+		Name     string
+		MinCount *int64 `json:"min_count"`
+	}
+	cases := testutil.LoadCases[sample](t, "list.json")
+	drivers := map[string]gorm.Dialector{
+		"mysql":    mysql.New(mysql.Config{SkipInitializeWithVersion: true}),
+		"postgres": postgres.Open("host=localhost dbname=unused sslmode=disable"),
+	}
+	for name, dialect := range drivers {
+		t.Run(name, func(t *testing.T) {
+			db, err := gorm.Open(dialect, &gorm.Config{DryRun: true, DisableAutomaticPing: true})
+			if err != nil {
+				t.Fatal(err)
+			}
+			pool, err := db.DB()
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer pool.Close()
+			repo := NewRepository(db)
+			for _, tc := range cases {
+				t.Run(tc.Name, func(t *testing.T) {
+					filter := dto.Filter{MinCount: tc.MinCount, Page: pagination.Page{Number: 2, Size: 3, Offset: 3}}
+					var total int64
+					count := repo.filtered(context.Background(), filter).Count(&total)
+					page := repo.pageQuery(context.Background(), filter).Find(&[]dto.Row{})
+					for _, q := range []*gorm.DB{count, page} {
+						if q.Error != nil {
+							t.Fatal(q.Error)
+						}
+						stmt := q.Statement
+						if !strings.Contains(stmt.SQL.String(), strings.TrimSpace(sourceSQL)) {
+							t.Fatal(stmt.SQL.String())
+						}
+						bound := strings.Contains(stmt.SQL.String(), "projected.item_count >=")
+						if bound != (tc.MinCount != nil) {
+							t.Fatal("unexpected filter", stmt.SQL.String())
+						}
+						if bound && (len(stmt.Vars) == 0 || stmt.Vars[0] != *tc.MinCount) {
+							t.Fatal("missing bound minimum", stmt.Vars)
+						}
+					}
+					if strings.Contains(count.Statement.SQL.String(), " LIMIT ") || !strings.Contains(page.Statement.SQL.String(), " LIMIT ") {
+						t.Fatal("pagination must apply only to the data query")
+					}
+				})
+			}
+		})
+	}
+}

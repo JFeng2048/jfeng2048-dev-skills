@@ -1,0 +1,6 @@
+package resource
+
+type Row struct {
+	GroupKey  string `json:"group_key" gorm:"column:group_key"`
+	ItemCount int64  `json:"item_count" gorm:"column:item_count"`
+}

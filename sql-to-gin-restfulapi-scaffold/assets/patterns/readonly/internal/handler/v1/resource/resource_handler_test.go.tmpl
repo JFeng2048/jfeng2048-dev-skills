@@ -1,0 +1,71 @@
+package resource_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"strings"
+	"testing"
+
+	"github.com/gin-gonic/gin"
+	dto "{{MODULE}}/internal/dto/resource"
+	handler "{{MODULE}}/internal/handler/v1/resource"
+	"{{MODULE}}/internal/middleware"
+	"{{MODULE}}/internal/router/v1"
+	service "{{MODULE}}/internal/service/resource"
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/pagination"
+	"{{MODULE}}/internal/shared/response"
+	"{{MODULE}}/test/testutil"
+)
+
+type stubRepository struct{ fail bool }
+
+func (repo stubRepository) List(context.Context, dto.Filter) ([]dto.Row, int64, error) {
+	if repo.fail {
+		return nil, 0, errors.New("private database details")
+	}
+	return nil, 0, nil
+}
+
+func TestList(t *testing.T) {
+	w, err := response.New("zh-CN", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type sample struct {
+		Name, Method, Target string
+		Failure              bool
+		Status               int
+		Code                 errcode.Code
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "list.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			h := handler.NewHandler(service.NewService(stubRepository{fail: tc.Failure}), pagination.Limits{DefaultSize: 20, MaxSize: 100}, w)
+			router := gin.New()
+			router.Use(middleware.RequestID)
+			middleware.Routing(router, w)
+			v1.RegisterResource(router, "/", h)
+			rec := httptest.NewRecorder()
+			router.ServeHTTP(rec, httptest.NewRequest(tc.Method, tc.Target, nil))
+			if rec.Code != tc.Status {
+				t.Fatalf("got HTTP %d, want %d", rec.Code, tc.Status)
+			}
+
+			if strings.Contains(rec.Body.String(), "private database details") {
+				t.Fatal("leaked database failure")
+			}
+			var result response.Response[response.PageData[dto.Row]]
+			if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+				t.Fatal(err)
+			}
+			if result.RequestID == "" || result.Code != tc.Code {
+				t.Fatal(result.Code)
+			}
+			if tc.Status == 200 && result.Data.List == nil {
+				t.Fatal("empty result must be an array")
+			}
+		})
+	}
+}

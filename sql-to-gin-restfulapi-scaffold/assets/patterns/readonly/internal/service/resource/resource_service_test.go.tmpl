@@ -1,0 +1,44 @@
+package resource
+
+import (
+	"context"
+	"errors"
+	"testing"
+
+	dto "{{MODULE}}/internal/dto/resource"
+	"{{MODULE}}/test/testutil"
+)
+
+type listSpy struct{ received *dto.Filter }
+
+func (r *listSpy) List(_ context.Context, f dto.Filter) ([]dto.Row, int64, error) {
+	r.received = &f
+	return []dto.Row{{GroupKey: "x", ItemCount: 3}}, 1, nil
+}
+
+func TestList(t *testing.T) {
+	type sample struct {
+		Name     string
+		MinCount *int64 `json:"min_count"`
+		Invalid  bool
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "list.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			repo := new(listSpy)
+			rows, total, err := NewService(repo).List(context.Background(), dto.Filter{MinCount: tc.MinCount})
+			if tc.Invalid {
+				if !errors.Is(err, ErrInvalidCount) || repo.received != nil {
+					t.Fatal("expected rejection before data access")
+				}
+				return
+			}
+			if err != nil || total != 1 || len(rows) != 1 || repo.received == nil {
+				t.Fatalf("unexpected list result: %v", err)
+			}
+			got := repo.received.MinCount
+			if (got == nil) != (tc.MinCount == nil) || (got != nil && *got != *tc.MinCount) {
+				t.Fatal("changed filter")
+			}
+		})
+	}
+}

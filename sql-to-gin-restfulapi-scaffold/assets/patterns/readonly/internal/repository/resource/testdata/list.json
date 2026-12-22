@@ -1,0 +1,5 @@
+[
+  {"name":"no filter"},
+  {"name":"bind zero","min_count":0},
+  {"name":"bind positive","min_count":7}
+]

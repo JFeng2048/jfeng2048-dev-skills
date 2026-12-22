@@ -4,6 +4,15 @@ project:
   http: gin
   orm: gorm
   layout: modular_monolith
+architecture:
+  layers: [handler, service, repository]
+  group_by: business
+  repository_interfaces: consumer_service
+  queries: repository_package
+  infrastructure_dir: internal/infra
+  transactions: reuse_outer
+  owners: {} # 覆盖具体资源或操作的业务归属
+  agents_md: true
 database:
   dialect: auto
   table_prefix: ""
@@ -14,6 +23,9 @@ api:
   prefix: /api/v1
   resource: preserve_number_kebab_case
   fields: snake_case
+  projections:
+    read_only: true
+    detail_key: verified_unique_only
   page: 1
   page_size: 20
   max_page_size: 100
@@ -28,5 +40,7 @@ features:
   rbac: false
   docker: true
 tests:
-  data_dir: test/testdata
+  data_scope: package
+  data_dir: testdata
+  shared_fixtures: test/fixtures
   format: json

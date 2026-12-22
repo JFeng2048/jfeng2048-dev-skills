@@ -2,12 +2,20 @@
 
 ## 数据驱动测试
 
-采用 [测试数据入口](../assets/templates/test/data.go.tmpl)、[加载器](../assets/templates/test/testutil/loader.go.tmpl) 和 [响应测试](../assets/templates/internal/shared/response/response_test.go.tmpl) 的模式。测试入口文件在 test 目录下，通过 Go embed 读取 JSON，业务二进制不导入测试包。默认用 `test/testdata`。项目选用 `test_data` 时一起调整 embed、加载路径、示例和文档。
+测试代码放在被测包的目录内，JSON 紧邻测试文件放在本包的 testdata/。公共 [加载器](../assets/templates/test/testutil/loader.go.tmpl) 在 test/testutil/，以 go test 运行时的包工作目录为起点。例如 internal/service/<业务>/<业务>_service_test.go 通过 `testutil.LoadCases[Case](t, "list.json")` 读取 internal/service/<业务>/testdata/list.json。不同层可以有同名文件，互不共享。禁止从仓库根目录推算路径、调用 chdir 或把所有测试数据嵌入二进制。仓储 sql/ 下的 go:embed 仍用于运行时 SQL。
 
-- `test/testdata/<资源>/<动作>.json` 存非空数组。每项包含 name、input、mock、expected，按场景增加路径、身份、语言等类型化字段。预期 HTTP 和业务码分别断言，同时检查请求 ID、时间戳、空数组、完整分页字段及默认语言。`test/testdata/scenarios/` 放跨表流程，`fixtures/mysql/` 和 `fixtures/postgresql/` 放对应测试数据。禁止将真实用户数据、密钥放入用例。
-- `*_test.go` 与被测包同目录，用 `testutil.LoadCases[Case](t,"资源/动作.json")` 读取，逐条 t.Run。每个用例独立构造 mock、执行真实服务并断言返回、调用和副作用。缺文件、空数组、字段拼错应失败。避免将预期结果直接作为 mock 业务返回。httptest 覆盖真实路由和中间件。
+- 每个动作文件为非空 JSON 数组，按场景建具名类型并逐条 t.Run。文件缺失、未知字段、空数组、尾随 JSON 应失败。跨用例不共享可变模拟状态。改用 test_data 等目录时同步修改加载器与所有用例。迁移旧集中式项目先查调用方，逐包迁移测试、路径和用例，确认无剩余引用后再移除旧入口。
+- Handler 测试通过 httptest 验证输入、路由、HTTP 状态、独立业务码、请求 ID、国际化、分页和错误响应。参考 [响应测试](../assets/templates/internal/shared/response/response_test.go.tmpl)。Service 测试通过本包接口注入替身，断言业务决策、参数、调用顺序和失败时不写入。Repository 测试关注实际过滤、绑定、扫描与持久化。
+- 跨包场景放 test/integration/testdata/ 或 test/e2e/testdata/，若按子包拆测试则用该子包的 testdata/。公共建库和种子夹具按引擎放 test/fixtures/，不得包含真实用户资料和凭据。通过测试专用工具加载夹具，不让业务二进制依赖测试模块。
+- 对视图和复杂 SQL 验证无写路由、无不可靠详情键、软删除与租户过滤发生在聚合前、关联缺失、空集非 null、越界页保留 total、重复排序值稳定、投影非零字段正确，以及 count 和 data 使用相同绑定。若有物化视图，验证读取不会触发刷新。
 - 针对实际 DDL 生成成功路径和失败用例，覆盖必填/长度/枚举、唯一冲突、默认值、零值与显式 null、条件组合、排序拒绝、分页边界和空数组、详情/列表/计数一致性、软删后不可见、无效关联、父删除受限和事务中途失败回滚。涉及鉴权时验证缺失、过期、错误受众及权限。验证不同语言下消息变化而 code、field、rule 不变。
 - `test/integration` 连接明确的隔离数据库，分别用匹配方言的 DDL 验证真实约束、JOIN 和事务。每次独立建测试 schema 或使用可回滚事务，HTTP 测试也应注入同一测试事务。涉及并发和提交的测试使用独立连接及临时数据。没有测试库时明确跳过及报告，禁止清空现有数据库。
+
+## 架构回归
+
+- 核对依赖图和业务包。Handler 不导入具体仓储或数据库，Service 不导入 Gin、GORM 或具体仓储，Repository 不反向依赖 Service。跨层同名包由 app 使用导入别名装配。infra 和 shared 不引用业务。
+- 选择同一主体下的关联读取和无单一主体的独立投影各做一次归属复核。只有前者时不额外生成合成业务包。没有实体表的只读接口仍应通过 Handler、Service、Repository 到达数据源。
+- 多表写入测试包含第二步失败后的完整回滚、成功提交和事务内读取自己写入的记录。不要只验证 mock 的调用次数。
 
 ## Swagger
 

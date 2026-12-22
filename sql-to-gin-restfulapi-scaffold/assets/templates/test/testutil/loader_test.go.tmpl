@@ -1,0 +1,15 @@
+package testutil
+
+import (
+	"strings"
+	"testing"
+)
+
+func TestDecodeCases(t *testing.T) {
+	type row struct{ Name string }
+	for _, input := range []string{`[]`, `null`, `[{"typo":1}]`, `[{"name":"x"}] {}`, `[`} {
+		if _, err := decodeCases[row](strings.NewReader(input)); err == nil {
+			t.Errorf("expected invalid test data: %s", input)
+		}
+	}
+}

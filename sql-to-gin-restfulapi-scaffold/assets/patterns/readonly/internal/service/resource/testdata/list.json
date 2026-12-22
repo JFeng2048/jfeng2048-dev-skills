@@ -1,0 +1,6 @@
+[
+  {"name":"omitted"},
+  {"name":"explicit zero","min_count":0},
+  {"name":"positive","min_count":2},
+  {"name":"negative","min_count":-1,"invalid":true}
+]

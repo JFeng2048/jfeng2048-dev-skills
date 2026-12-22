@@ -40,7 +40,7 @@ func TestAccess(t *testing.T) {
 		Status      int
 		Code        errcode.Code
 	}
-	for _, tc := range testutil.LoadCases[sample](t, "common/jwt.json") {
+	for _, tc := range testutil.LoadCases[sample](t, "jwt.json") {
 		t.Run(tc.Name, func(t *testing.T) {
 			var raw string
 			var err error

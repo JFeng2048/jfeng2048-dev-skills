@@ -15,7 +15,7 @@ HTTP 层正常设置响应状态。JSON 的 `code` 是独立的五位整数，�
 | 429 | 42900 | 限流 |
 | 500 / 503 | 50000 / 50300 | 内部错误、服务不可用 |
 
-基础注册表见 [errcode](../assets/templates/internal/shared/errcode/code.go.tmpl)。按业务命名新增常量，在 Registered 列表登记并补齐各语言翻译，新增状态需要补全通用项。保留已有编号，检测重复，不能靠模块偏移改变前三位。相同处理方式共享一个码，资源和字段差异可以用独立翻译键或安全参数表达。只有客户端需要区别处理的语义才分配新后缀。同步维护项目 `docs/error-codes.md`、Swagger 和测试数据。
+基础注册表见 [errcode](../assets/templates/internal/shared/errcode/code.go.tmpl)。业务错误与判断留在所属 Service 包。共享注册表只保存对外协议的代码及必要元信息，不能依赖业务包。新增对外编码在 Registered 列表登记并补齐各语言翻译，新增状态需要补全通用项。保留已有编号，检测重复，不能靠模块偏移改变前三位。相同处理方式共享一个码，资源和字段差异可以用独立翻译键或安全参数表达。只有客户端需要区别处理的语义才分配新后缀。同步维护项目 `docs/error-codes.md`、Swagger 和测试数据。
 
 ## 多语言协议
 

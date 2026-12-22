@@ -1,29 +1,42 @@
 package testutil
 
 import (
-	"bytes"
 	"encoding/json"
+	"fmt"
 	"io"
+	"os"
+	"path/filepath"
 	"testing"
-
-	testdatafs "{{MODULE}}/test"
 )
 
-// LoadCases reads paths relative to test/testdata regardless of the caller's package.
-func LoadCases[T any](t testing.TB, path string) []T {
+// LoadCases reads from the testdata directory next to the calling package's tests.
+func LoadCases[T any](t testing.TB, name string) []T {
 	t.Helper()
-	raw, err := testdatafs.Files.ReadFile("testdata/" + path)
+	if !filepath.IsLocal(name) {
+		t.Fatalf("invalid testdata path %q", name)
+	}
+	path := filepath.Join("testdata", name)
+	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := json.NewDecoder(bytes.NewReader(raw))
-	d.DisallowUnknownFields()
-	var cases []T
-	if err = d.Decode(&cases); err != nil {
+	defer f.Close()
+	cases, err := decodeCases[T](f)
+	if err != nil {
 		t.Fatalf("%s: %v", path, err)
 	}
-	if d.Decode(new(any)) != io.EOF || len(cases) == 0 {
-		t.Fatalf("%s: expected one nonempty case array", path)
-	}
 	return cases
+}
+
+func decodeCases[T any](r io.Reader) ([]T, error) {
+	d := json.NewDecoder(r)
+	d.DisallowUnknownFields()
+	var cases []T
+	if err := d.Decode(&cases); err != nil {
+		return nil, err
+	}
+	if len(cases) == 0 || d.Decode(new(any)) != io.EOF {
+		return nil, fmt.Errorf("expected one nonempty JSON array")
+	}
+	return cases, nil
 }

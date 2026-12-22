@@ -1,0 +1,17 @@
+package database
+
+import (
+	"context"
+
+	"gorm.io/gorm"
+)
+
+// Within builds the repositories for one operation from a single transaction.
+// Bind once at application startup. Pass the scoped stores down to nested work.
+func Within[T any](db *gorm.DB, bind func(*gorm.DB) T) func(context.Context, func(T) error) error {
+	return func(ctx context.Context, work func(T) error) error {
+		return db.WithContext(ctx).Transaction(func(tx *gorm.DB) error {
+			return work(bind(tx))
+		})
+	}
+}

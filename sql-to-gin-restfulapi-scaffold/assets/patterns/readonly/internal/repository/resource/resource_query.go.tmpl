@@ -1,0 +1,38 @@
+package resource
+
+import (
+	"context"
+	_ "embed"
+
+	"gorm.io/gorm"
+	dto "{{MODULE}}/internal/dto/resource"
+)
+
+//go:embed sql/source.sql
+var sourceSQL string
+
+func (r *Repository) filtered(ctx context.Context, f dto.Filter) *gorm.DB {
+	db := r.db.WithContext(ctx)
+	q := db.Table("(?) AS projected", db.Raw(sourceSQL))
+	if f.MinCount != nil {
+		q = q.Where("projected.item_count >= ?", *f.MinCount)
+	}
+	return q
+}
+
+func (r *Repository) pageQuery(ctx context.Context, f dto.Filter) *gorm.DB {
+	return r.filtered(ctx, f).
+		Select("projected.group_key, projected.item_count").
+		Order("projected.item_count DESC, projected.group_key ASC").
+		Limit(f.Page.Size).Offset(f.Page.Offset)
+}
+
+func (r *Repository) List(ctx context.Context, f dto.Filter) ([]dto.Row, int64, error) {
+	var total int64
+	if err := r.filtered(ctx, f).Count(&total).Error; err != nil {
+		return nil, 0, err
+	}
+	var rows []dto.Row
+	err := r.pageQuery(ctx, f).Scan(&rows).Error
+	return rows, total, err
+}

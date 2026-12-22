@@ -22,7 +22,7 @@ func TestResponse(t *testing.T) {
 		Code                                    errcode.Code
 		Status                                  int
 	}
-	for _, tc := range testutil.LoadCases[sample](t, "common/response.json") {
+	for _, tc := range testutil.LoadCases[sample](t, "response.json") {
 		t.Run(tc.Name, func(t *testing.T) {
 			r := gin.New()
 			r.Use(middleware.RequestID)

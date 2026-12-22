@@ -1,0 +1,25 @@
+package resource
+
+import (
+	"context"
+	"errors"
+
+	dto "{{MODULE}}/internal/dto/resource"
+)
+
+var ErrInvalidCount = errors.New("negative minimum count")
+
+type Service struct {
+	repo Repository
+}
+
+func NewService(repo Repository) *Service {
+	return &Service{repo: repo}
+}
+
+func (s *Service) List(ctx context.Context, f dto.Filter) ([]dto.Row, int64, error) {
+	if f.MinCount != nil && *f.MinCount < 0 {
+		return nil, 0, ErrInvalidCount
+	}
+	return s.repo.List(ctx, f)
+}

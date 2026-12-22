@@ -1,0 +1,11 @@
+package resource
+
+import (
+	"context"
+
+	dto "{{MODULE}}/internal/dto/resource"
+)
+
+type Repository interface {
+	List(context.Context, dto.Filter) ([]dto.Row, int64, error)
+}

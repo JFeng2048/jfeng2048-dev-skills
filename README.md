@@ -1,18 +1,20 @@
 # jfeng2048-dev-skills
 
-一组可按需安装的开发技能，覆盖数据库设计、Go 和 FastAPI 后端、原生移动应用、Wails 桌面应用与界面设计。
+[JFeng2048/jfeng2048-dev-skills](https://github.com/JFeng2048/jfeng2048-dev-skills) 收录了一组可按需安装的开发技能，覆盖数据库设计、Go 和 FastAPI 后端、原生移动应用、Wails 桌面应用与界面设计。
 
 ## 快速安装
 
-准备好 Git 和带有 `npx` 的 Node.js，在目标项目目录执行命令。只需要一个技能时，**直接指定仓库中的技能目录**，可以跳过 `huashu-design` 的图片、音频和其他素材。
+准备好 Git 和带有 `npx` 的 Node.js，在目标项目目录执行命令。只需要一个技能时，**直接指定技能目录**。在使用子模块的版本中，这样可以跳过 `huashu-design` 的图片、音频和其他素材。
 
-以下命令给当前项目的 Codex 安装 Go API 技能。
+以下命令从主仓库为当前项目的 Codex 安装数据库设计技能。
 
 ```bash
-npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold -a codex
+npx skills add JFeng2048/jfeng2048-dev-skills/database-schema-designer -a codex
 ```
 
-加上 `-g` 可以安装到用户级。省略 `-a codex` 可以在安装时选择其他客户端。下面的命令使用 [skills CLI](https://github.com/vercel-labs/skills)，已用 `1.12.1` 验证。
+加上 `-g` 可以安装到用户级。省略 `-a codex` 可以在安装时选择其他客户端。安装示例使用 [skills CLI](https://github.com/vercel-labs/skills) 的 `1.12.1` 版。
+
+本页的远程命令均指向主仓库的默认分支。如果你正在阅读 fork，尚未合并的技能可以在包含该技能的本地仓库根目录安装，例如 `npx skills add ./sql-to-gin-restfulapi-scaffold`。
 
 ## 技能目录
 
@@ -32,29 +34,29 @@ npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold -a
 每行独立执行。Android 和 iOS 的目录名带括号，使用引号保留完整路径。调用技能时使用上表中的技能名。
 
 ```bash
-npx skills add YunXian-Ma/jfeng2048-dev-skills/database-schema-designer
-npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold
-npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-fastapi-restfulapi-scaffold
-npx skills add "YunXian-Ma/jfeng2048-dev-skills/prototype-to-android-native-app(Fragmject)"
-npx skills add "YunXian-Ma/jfeng2048-dev-skills/prototype-to-ios-native-app(AwesomeSwift)"
-npx skills add YunXian-Ma/jfeng2048-dev-skills/wails-app-dev
-npx skills add YunXian-Ma/jfeng2048-dev-skills/frontend-design
+npx skills add JFeng2048/jfeng2048-dev-skills/database-schema-designer
+npx skills add JFeng2048/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold
+npx skills add JFeng2048/jfeng2048-dev-skills/sql-to-fastapi-restfulapi-scaffold
+npx skills add "JFeng2048/jfeng2048-dev-skills/prototype-to-android-native-app(Fragmject)"
+npx skills add "JFeng2048/jfeng2048-dev-skills/prototype-to-ios-native-app(AwesomeSwift)"
+npx skills add JFeng2048/jfeng2048-dev-skills/wails-app-dev
+npx skills add JFeng2048/jfeng2048-dev-skills/frontend-design
 ```
 
-### 从本仓库安装花叔设计
+### 从主仓库安装花叔设计
 
 ```bash
-npx skills add YunXian-Ma/jfeng2048-dev-skills --skill huashu-design
+npx skills add JFeng2048/jfeng2048-dev-skills --skill huashu-design
 ```
 
-根目录的 `huashu-design/` 与其他技能并列。主仓库记录[上游地址](.gitmodules)和固定提交 [9371131](https://github.com/alchaincyf/huashu-design/commit/937113133ae446a69ea19d4ceed6cbd2ed3c7735)（`v3.5.0`）。安装时需要能访问上游仓库。上游发布新版本后，本仓库仍使用固定提交，直到维护者更新指针。
+根目录的 `huashu-design/` 与其他技能并列。采用子模块的版本通过 Git 记录[上游地址](.gitmodules)和固定提交 [9371131](https://github.com/alchaincyf/huashu-design/commit/937113133ae446a69ea19d4ceed6cbd2ed3c7735)（`v3.5.0`）。安装时需要能访问上游仓库。上游发布新版本后，本仓库仍使用固定提交，直到维护者更新指针。
 
 使用 `skills@1.12.1` 时，安装目录中可能附带指向临时目录的 `.git` 文件。技能内容可以正常读取。如果需要修改花叔设计的源码，请使用下方的子模块工作区进行 Git 操作。
 
 ### 浏览全部技能
 
 ```bash
-npx skills add YunXian-Ma/jfeng2048-dev-skills --list
+npx skills add JFeng2048/jfeng2048-dev-skills --list
 ```
 
 扫描仓库根目录时，CLI 会初始化同级子模块。即使使用 `--list` 或 `--skill` 筛选，也可能下载设计素材。网络较慢时优先用上面的目录命令。
@@ -80,12 +82,12 @@ $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 database-design.md，
 只需要主仓库时使用浅克隆，避免下载历史版本中的大文件。
 
 ```bash
-git clone --depth 1 https://github.com/YunXian-Ma/jfeng2048-dev-skills.git
+git clone --depth 1 https://github.com/JFeng2048/jfeng2048-dev-skills.git
 cd jfeng2048-dev-skills
-npx skills add ./sql-to-gin-restfulapi-scaffold
+npx skills add ./database-schema-designer
 ```
 
-普通克隆后，`huashu-design/` 可能为空。需要在本地使用时，再取回固定版本。
+如果克隆后 `huashu-design/` 为空，先执行第一行取回子模块。目录中已有 `SKILL.md` 时，直接执行第二行。
 
 ```bash
 git submodule update --init --depth 1 -- huashu-design

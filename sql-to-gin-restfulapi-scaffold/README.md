@@ -1,16 +1,215 @@
-# SQL 生成 Go REST API
+# Go RESTful API 项目初始化与代码生成 Skill
 
-根据 MySQL、PostgreSQL 的建表语句、视图或查询 SQL，创建或增量维护 Go API。默认采用 Gin、GORM 和模块化单体架构。业务代码只有三层，调用顺序为 **Handler → Service → Repository**。
+## 1. 项目介绍
 
-## 一、生成的项目结构
+`sql-to-gin-restfulapi-scaffold` 帮助 AI Agent 从 SQL 创建一个结构清晰、可以启动、便于继续开发的 Go RESTful API 项目。
 
-下面展示**使用 Skill 生成的 Go 应用**。示例中，`user` 提供增删改查和关联读取，`overview` 提供独立的只读统计。实际业务名取自目标项目。
+新建服务时，开发者往往要重复初始化 Go Module、组织目录、配置数据库连接、注册路由、编写 CRUD 和测试。这个 Skill 把这些工作整理成统一的工程约定和可复用模板。AI Agent 根据实际表结构补齐代码，再通过编译、测试和接口请求验证结果。
 
-- `[选]` 表示有对应需求才生成。标在目录上时，整个目录都可选。
-- `[拆]` 表示相关逻辑可以先放在同包已有文件中，职责增多后再拆分。
-- 文件名是新项目的组织示例，已有项目沿用原有命名。可直接复用的文件见 [通用模板](assets/templates/) 和 [只读查询示例](assets/patterns/readonly/internal/)，其余由 Skill 根据需求生成。
+默认技术栈为 Go、Gin 和 GORM，支持 MySQL 与 PostgreSQL。可以直接提供建表语句、视图定义或只读查询，无需先运行其他 Skill。
 
-[启动顺序](#应用如何启动和退出) · [配置文件](#配置放在哪里) · [按任务找文件](#按任务找文件) · [业务分包规则](#二业务包归属规则) · [安装与使用](#八安装和使用)
+[项目结构](#2-项目结构) · [架构设计](#3-架构设计与设计理念) · [安装与调用](#安装与调用) · [配置说明](#6-配置说明) · [职责边界](#7-职责边界与限制)
+
+## 2. 项目结构
+
+下面展示 **AI Agent 根据本 Skill 生成并验证的 Gin 项目目录**。输入为 PostgreSQL 的 `item` 表和 `category_totals` 视图。`item` 支持 CRUD、按分类筛选和软删除。`overview` 从视图读取各分类的记录数，只开放 GET。两者复用同一个数据库连接池。
+
+### 2.1 生成后的完整目录树
+
+这棵树逐项列出该示例的 88 个文件。新项目根目录的 [README 模板](assets/templates/README.md.tmpl) 要求 Agent 按实际生成的文件重新整理目录树。`catalog/` 是应用根目录。生成其他项目时，业务名、字段、API 路径和文件数量随 SQL 与配置变化。
+
+- **默认**　未标记的条目展示该示例的基础结构，业务文件只在存在对应资源时生成。
+- **[按需]**　由 SQL 特征、业务归属或代码复杂度决定。例如没有独立报表时，无需生成 `overview` 包。
+- **[可选]**　由功能开关控制。部分开关默认开启，具体值见[配置说明](#6-配置说明)。目录上的标记适用于其全部子项。
+
+```text
+catalog/
+├── AGENTS.md                                # 后续开发应遵循的分层、目录和测试规则
+├── README.md                                # 应用自身的配置、启动和检查命令
+├── go.mod                                   # Go Module 路径、Go 版本和依赖
+├── go.sum                                   # 依赖校验记录
+├── .gitignore                               # 排除本地环境变量、二进制和测试产物
+├── .env.example                             # 声明所需环境变量，不写入真实凭据
+├── .dockerignore                            # [可选] 控制容器构建上下文
+├── cmd/                                     # 程序入口
+│   └── api/                                 # HTTP 服务
+│       └── main.go                          # 处理进程信号、调用应用入口、设置退出码
+├── internal/                                # 应用内部代码
+│   ├── app/                                 # 组装依赖，管理应用生命周期
+│   │   ├── app.go                           # 定义 App 及其持有的服务、连接池和日志器
+│   │   ├── bootstrap.go                     # 加载配置，初始化日志和数据库，处理启动失败
+│   │   ├── providers.go                     # 注入 Repository、Service、Handler 并组装 Router
+│   │   ├── server.go                        # 配置并启动 http.Server，监听退出信号
+│   │   └── shutdown.go                      # 限时等待请求结束，关闭连接池并刷新日志
+│   ├── config/                              # Go 配置结构和读取逻辑
+│   │   ├── config.go                        # 组合 HTTP、Database 和 API 配置
+│   │   ├── loader.go                        # 读取 YAML，按环境合并，绑定环境变量
+│   │   ├── validate.go                      # 检查必填项、连接池上下限和分页参数
+│   │   ├── http.go                          # 定义监听地址、请求超时和关闭时限
+│   │   ├── database.go                      # 定义驱动、DSN、连接池大小和探活时间
+│   │   └── api.go                           # 定义路由前缀、分页大小和 Swagger UI 开关
+│   ├── router/                              # 注册路由与中间件
+│   │   ├── router.go                        # 创建 Gin Engine，挂载中间件和版本组
+│   │   ├── swagger.go                       # [可选] 按环境挂载 Swagger UI
+│   │   └── v1/                              # API v1 路由
+│   │       ├── item.go                      # 注册 item 的创建、详情、列表、修改和删除
+│   │       └── overview.go                  # [按需] 仅注册 GET /overview
+│   ├── middleware/                          # HTTP 请求链
+│   │   ├── http.go                          # 请求 ID、404/405、请求体上限和可选令牌校验
+│   │   ├── access_log.go                    # 记录请求 ID、路由和 HTTP 状态
+│   │   ├── recovery.go                      # 恢复 panic，返回统一错误响应
+│   │   ├── http_test.go                     # 验证中间件行为
+│   │   └── testdata/                        # 中间件测试输入
+│   │       └── jwt.json                     # [可选] JWT 校验用例
+│   ├── handler/                             # HTTP 请求与响应
+│   │   └── v1/                              # 与 Router 的版本对应
+│   │       ├── item/                        # 可写资源
+│   │       │   ├── item_handler.go          # 绑定路径、请求体和查询参数，调用 Service
+│   │       │   ├── item_handler_test.go     # 用 httptest 验证请求处理
+│   │       │   └── testdata/                # HTTP 层用例
+│   │       │       └── list.json            # 非法页码、重复参数和分页上限
+│   │       └── overview/                    # [按需] 只读报表接口
+│   │           ├── overview_handler.go      # 解析聚合阈值和分页参数
+│   │           ├── overview_handler_test.go # 验证响应、错误和写入限制
+│   │           └── testdata/                # 报表 HTTP 用例
+│   │               └── list.json            # 空页、非法条件、拒绝写入和异常响应
+│   ├── service/                             # 业务操作与 Repository 接口声明
+│   │   ├── item/                            # 可写资源
+│   │   │   ├── item_service.go              # 校验输入，协调读写，返回响应 DTO
+│   │   │   ├── item_repository.go           # 声明当前 Service 需要的仓储方法
+│   │   │   ├── item_service_test.go         # 检查无效输入在写入前被拒绝
+│   │   │   └── testdata/                    # Service 层用例
+│   │   │       └── create.json              # 缺少必填字段、空白值
+│   │   └── overview/                        # [按需] 只读报表
+│   │       ├── overview_service.go          # 校验统计范围并调用读取接口
+│   │       ├── overview_repository.go       # 只声明读取结果所需的方法
+│   │       ├── overview_service_test.go     # 验证条件转交和拒绝路径
+│   │       └── testdata/                    # 报表业务用例
+│   │           └── list.json                # 未传、零值、正数和负数阈值
+│   ├── repository/                          # 数据访问和持久化实现
+│   │   ├── item/                            # 实体读写
+│   │   │   ├── item_repository.go           # 实现创建、按键读取、修改和软删除
+│   │   │   ├── item_query.go                # [按需] 将过滤、计数和分页查询拆到同包
+│   │   │   ├── item_repository_test.go      # 使用隔离数据库验证数据访问
+│   │   │   └── testdata/                    # Repository 层用例
+│   │   │       └── list.json                # 待写入和查询的测试记录
+│   │   └── overview/                        # [按需] 视图查询
+│   │       ├── overview_repository.go       # 持有数据库句柄，创建仓储实例
+│   │       ├── overview_query.go            # 对同一组过滤条件分别执行计数和分页
+│   │       ├── sql/                         # [按需] 随程序嵌入的静态 SQL
+│   │       │   └── source.sql               # 读取 category_totals 的结果列
+│   │       ├── overview_repository_test.go  # 检查参数绑定及计数与分页的边界
+│   │       └── testdata/                    # 报表查询用例
+│   │           └── list.json                # 无过滤、零值和正数的绑定参数
+│   ├── dto/                                 # 独立的 HTTP/API 数据契约
+│   │   ├── item/                            # 可写资源的输入和输出
+│   │   │   ├── item_request.go              # 创建请求和部分更新请求
+│   │   │   ├── item_response.go             # 对外返回的字段和 Model 转换
+│   │   │   └── item_filter.go               # 列表过滤与分页条件
+│   │   └── overview/                        # [按需] 只读查询投影
+│   │       ├── overview_filter.go           # 统计过滤条件
+│   │       └── overview_response.go         # 分组键与每组记录数
+│   ├── model/                               # 数据库持久化结构
+│   │   └── item.go                          # 实际表名、主键、字段与软删除标记
+│   ├── infra/                               # Infrastructure 技术实现
+│   │   ├── database/                        # 连接与事务
+│   │   │   ├── database.go                  # 选择 GORM 驱动，初始化连接池并验证连通性
+│   │   │   └── transaction.go               # [按需] 在同一事务句柄上构造多个仓储
+│   │   └── logger/                          # 日志基础设施
+│   │       └── logger.go                    # 创建 Zap Logger
+│   └── shared/                              # 跨业务共享的基础能力
+│       ├── auth/                            # [可选] JWT 基础组件
+│       │   └── jwt.go                       # 签发和校验令牌的工具，不包含业务授权策略
+│       ├── errcode/                         # 对外错误协议
+│       │   └── code.go                      # 维护五位业务码与 HTTP 状态的映射
+│       ├── pagination/                      # 分页参数
+│       │   └── page.go                      # 校验页码、每页数量和偏移量
+│       ├── patch/                           # [按需] 部分更新
+│       │   ├── field.go                     # 区分未传、显式 null 与实际值
+│       │   ├── field_test.go                # 验证三态解码
+│       │   └── testdata/                    # 字段解析用例
+│       │       └── patch.json               # 未传、清空、false 和类型错误
+│       └── response/                        # 统一 JSON 响应
+│           ├── response.go                  # 响应结构、分页结果与语言选择
+│           ├── response_test.go             # 验证业务码、语言和请求 ID
+│           ├── locales/                     # 嵌入应用的消息字典
+│           │   ├── zh-CN.json               # 简体中文提示
+│           │   └── en.json                  # 英文提示
+│           └── testdata/                    # 响应测试用例
+│               └── response.json            # 错误响应、语言回退和空列表
+├── configs/                                 # 应用运行时读取的非敏感配置
+│   ├── config.yaml                          # 所有环境共享的基线值
+│   ├── config.dev.yaml                      # 开发环境覆盖项
+│   ├── config.test.yaml                     # 测试环境覆盖项
+│   └── config.prod.yaml                     # 生产环境覆盖项
+├── database/                                # SQL 结构资料
+│   └── schema/                              # 本次输入的数据库定义
+│       └── postgresql/                      # 示例使用 PostgreSQL
+│           ├── schema.sql                   # item 表的建表语句
+│           └── views.sql                    # [按需] category_totals 视图定义
+├── api/                                     # [可选] Swagger 生成产物
+│   ├── docs.go                              # 供 Go 程序注册接口文档
+│   ├── swagger.json                         # 供 API 工具导入
+│   └── swagger.yaml                         # 供开发者阅读和比较
+├── test/                                    # 跨包测试支持
+│   └── testutil/                            # 通用测试工具
+│       ├── loader.go                        # 读取调用方测试包下的 testdata
+│       └── loader_test.go                   # 拒绝空用例、未知字段和尾随内容
+├── deployments/                             # [可选] 容器部署文件
+│   ├── Dockerfile                           # 构建应用镜像
+│   └── compose.yaml                         # 声明 API 和数据库服务
+└── docs/                                    # 生成项目的开发文档
+    ├── architecture.md                      # 业务归属、依赖方向和架构约定
+    ├── development.md                       # 本地开发与验证步骤
+    ├── api.md                               # 接口方法和路径
+    └── error-codes.md                       # 业务码和错误含义
+```
+
+### 2.2 如何读这棵树
+
+**看启动过程，从 `cmd/api/main.go` 开始。** `bootstrap.go` 加载配置并建立连接，`providers.go` 将 Repository 注入 Service，再将 Service 注入 Handler。Router 绑定路由后，`server.go` 启动 HTTP 服务。收到退出信号时，`shutdown.go` 等待在途请求结束，再释放连接池等资源。
+
+**追踪一次请求，从路由开始。** 例如 `GET /api/v1/item?category=a&page=1&page_size=20` 会经过以下文件。路径相对 `internal/`。
+
+```text
+router/v1/item.go                  匹配 GET /item
+    ↓
+handler/v1/item/item_handler.go     绑定分类、页码和每页数量
+    ↓
+service/item/item_service.go       处理应用逻辑，调用本包声明的接口
+    ↓
+repository/item/item_query.go      用同一过滤条件查询总数和当前页
+    └─ 结果类型在 dto/item/item_response.go 中定义
+```
+
+结果沿调用链返回，Handler 用 `shared/response/response.go` 输出列表、分页信息和请求 ID。
+
+**修改配置时，区分这四个位置。**
+
+| 位置 | 示例 | 用途 |
+| --- | --- | --- |
+| `internal/config/` | `database.go` | 定义配置字段、Go 类型和校验规则 |
+| `configs/` | `config.dev.yaml` | 调整某个运行环境的非敏感值 |
+| `internal/infra/database/` | `database.go` | 将配置应用到驱动、连接池和连接检查 |
+| `database/schema/` | `postgresql/schema.sql` | 维护数据库对象定义 |
+
+### 2.3 默认内容与扩展方式
+
+| 场景 | 对生成结构的影响 |
+| --- | --- |
+| 从一张普通表初始化 | 创建启动入口、配置、路由、三层业务包、DTO、Model、必要的公共组件和基础测试 |
+| 已有主体下增加跨表查询 | 在原业务包内增加方法，按需拆出 `*_query.go`、`*_statistics.go` 或 `sql/` |
+| 只提供视图或独立 SELECT | 按查询用途组织只读接口和结果 DTO。没有实体表时无需创建持久化 Model |
+| 多个 Repository 协作写入 | 由 Service 组织操作，在 `infra/database/` 复用事务执行器 |
+| 只使用一种数据库 | 保留目标驱动和对应 SQL，不复制两套 Repository |
+| 需要缓存、额外中间件或跨包测试 | 按需增加 `infra/cache/`、相应中间件、`test/fixtures/`、`test/integration/` 或 `test/e2e/` |
+
+AI Agent 按项目需求选用 [通用模板](assets/templates/) 和 [只读查询参考实现](assets/patterns/readonly/internal/)，再补齐应用入口和业务代码。下方的扩展示例演示项目规模变大后如何拆分文件。
+
+<details>
+<summary>展开另一种项目布局，查看多环境配置、关联查询、数据库迁移、缓存、集成测试及部署文件</summary>
+
+这里用 `user` 和 `overview` 举例。`[选]` 表示按需启用，`[拆]` 表示从同包现有文件中拆分。下列文件不会全部默认生成。
 
 ```text
 project/
@@ -244,7 +443,7 @@ project/
     └── error-codes.md                       # 业务码、HTTP 状态和处理建议
 ```
 
-### 应用如何启动和退出
+#### 应用如何启动和退出
 
 从 `main.go` 开始，按下表查找每个阶段的入口。启动失败时，先查看失败发生在哪一步，再检查该步骤已创建的资源是否释放。
 
@@ -274,72 +473,175 @@ GET /api/v1/user/42/orders?page=2&page_size=20
 
 `service/user/user_repository.go` 是查接口签名的位置，实际执行的是注入的仓储方法。返回时由 Handler 调用 `shared/response/response.go` 输出列表、分页信息和请求 ID。
 
-### 配置放在哪里
+#### 按任务找文件
 
-| 位置 | 存放内容 | 什么时候修改 |
+| 想改什么 | 先看哪里 | 同步检查 |
 | --- | --- | --- |
-| `internal/config/` | Go 配置类型、默认值、加载、环境变量绑定和合法性检查 | 增加配置字段、改变解析方式或增加校验 |
-| `configs/config.yaml` | 所有环境共用的非敏感配置值 | 修改全项目默认行为 |
-| `configs/config.<环境>.yaml` | 该环境与基线不同的配置值 | 仅修改开发、测试、预发布或生产环境的行为 |
-| `.env.example` | 部署前应提供的变量名、用途及无敏感信息的示例 | 新增环境变量或变更部署要求 |
-| `internal/app/providers.go` | 将配置转换成各组件所需的初始化参数 | 新增组件，或已有组件需要新的配置值 |
-| `internal/infra/` | 接收初始化参数，创建连接池、日志器等技术组件 | 改变驱动行为、连接管理或技术实现 |
+| 改开发环境端口 | `configs/config.dev.yaml` 的 `http.address` | 变量覆盖、容器端口和反向代理 |
+| 新增一个数据库连接参数 | `internal/config/database.go` | `loader.go`、`validate.go`、`providers.go`、`infra/database/database.go` 和配置用例 |
+| 给用户列表新增过滤条件 | `internal/dto/user/user_filter.go` | Handler 校验、Service 允许范围、Repository 列表与计数、Swagger 和三层测试 |
+| 给用户详情增加订单查询 | `internal/router/v1/user.go` 和 `internal/handler/v1/user/` | `service/user/user_repository.go` 声明方法，`repository/user/user_order.go` 实现查询 |
+| 修改独立报表的分组口径 | `internal/repository/overview/sql/source.sql` | 投影别名、`overview_response.go`、关联数据可见性、总数和稳定排序 |
+| 修改公共错误提示 | `internal/shared/response/locales/` 下的中英文字典 | 若新增业务码，同步 `errcode/code.go`、响应测试、接口文档和 `docs/error-codes.md` |
+| 增加一张表或视图 | `database/schema/` 或现有 `database/migrations/` | 先确认迁移策略，再按业务归属决定是否需要 Model、接口和测试 |
 
-[Skill 的 defaults.yaml](assets/config/defaults.yaml) 只控制生成时的选择。应用启动时由自己的 `internal/config/loader.go` 加载配置，不需要访问技能目录。
+**数据库文件的分工**也可以按操作区分。改连接参数看 `internal/config/database.go`，改建连逻辑看 `internal/infra/database/database.go`，改表结构看根目录 `database/`，改查询看 `internal/repository/<业务>/`。已有迁移历史时沿用该历史，不能把全量建库文件和初始迁移对同一数据库重复执行。
 
-#### 加载顺序与覆盖示例
+</details>
 
-下面用 `APP_ENV=dev` 举例。配置片段只展示覆盖关系，键名和变量名以实际项目为准。加载器先决定环境，再按 **程序默认值 → 基础 YAML → 当前环境 YAML → 显式绑定的环境变量** 合并。同一个键由后面的值覆盖，未覆盖的键保留原值。合并后统一校验，再初始化连接池等资源。
+## 3. 架构设计与设计理念
+
+### 3.1 Modular Monolith 与业务分包
+
+默认采用 **Modular Monolith（模块化单体）**。应用以一个 Go 服务启动和部署，业务模块通过进程内调用协作，无需为每张表拆分微服务、独立进程和网络协议。
+
+业务调用方向固定为 **Handler → Service → Repository**。每层按业务建立同名包，先判断一个操作服务于哪个主体，再决定文件放在哪里。例如从用户详情查看订单，查询归入用户包。没有明确单一主体的经营概览，可以建立独立的概览包。JOIN 数量和 SQL 长度不决定业务归属。
+
+| 层 | 负责 | 边界 |
+| --- | --- | --- |
+| Handler | 解析 HTTP 请求、绑定并校验输入、调用 Service、写入响应 | 不直接访问数据库 |
+| Service | 表达业务操作、协调依赖、定义仓储接口和事务边界 | 不编写 SQL，不依赖 Gin Context 或 GORM 句柄 |
+| Repository | CRUD、关联读写、条件查询、统计、聚合持久化和参数化原生 SQL | 不反向依赖 Service 或 Handler |
+
+业务可在包内按职责拆文件。没有独立职责时不创建空目录、空接口、转发层或额外的 UseCase、Query 层。
+
+详细目录与依赖方向见 [三层业务分包](references/project.md)。
+
+### 3.2 DTO 与 Model
+
+DTO 参考 **FastAPI Schema** 的设计思想，独立放在 `internal/dto/<业务>/`，明确 HTTP/API 允许接收的字段、查询条件和对外返回的结构。创建、修改和响应可以分别定义类型。
+
+Model 放在 `internal/model/`，描述表名、主键、数据库列、NULL 语义和 GORM 映射。以示例中的 `item` 为例，`deleted_at` 参与持久化和软删除过滤，普通创建请求不会接收它。`overview` 返回分组统计结果，只有投影 DTO，不需要一张同名表。
+
+### 3.3 Repository 接口与事务
+
+**消费方 Service 定义接口，Repository 提供实现。** `internal/service/item/item_repository.go` 只声明本业务需要的方法。`internal/repository/item/item_repository.go` 和同包的 `item_query.go` 提供实现。Go 通过方法集匹配接口，装配工作由 `internal/app/providers.go` 完成。
+
+可写实体可以根据 SQL 生成完整 CRUD。一个 Repository 也可以保存同一聚合内的主记录和关联明细，或使用多表 JOIN 生成查询结果。实际开放哪些 API 取决于可靠的记录定位条件和明确的读写范围。
+
+Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [通用事务执行器](assets/templates/internal/infra/database/transaction.go.tmpl)。涉及多个仓储时，用同一事务句柄构造参与操作的仓储。中途失败整体回滚，提交成功后才返回成功响应。
+
+### 3.4 Infrastructure 与 Shared
+
+- **Infrastructure（`internal/infra/`）** 封装驱动选择、数据库连接池、日志、缓存客户端和事务执行等技术实现。具体业务 SQL 留在 Repository。
+- **Shared（`internal/shared/`）** 存放语义一致、职责明确的跨业务能力，例如分页解析、响应协议和通用错误码。业务枚举、专属校验及错误定义保留在所属业务包。只有名字相似的函数不必抽成通用包。
+
+## 4. 核心功能
+
+| 能力 | 初始化时交付的内容 |
+| --- | --- |
+| SQL 分析 | 识别方言、主键和组合键、默认值、可空性、唯一约束、外键、软删除字段及视图投影 |
+| Go Module 初始化 | 建立 `go.mod`、`go.sum`、启动入口、依赖装配、配置、`AGENTS.md` 和项目说明 |
+| Gin 与 GORM | 初始化 Router、中间件、数据库驱动、连接池、请求上下文和服务生命周期 |
+| 代码生成 | 为实际资源生成 Model、DTO、Handler、Service、Repository 和 Router，按需组织跨表查询 |
+| API 基础能力 | CRUD、条件分页、排序白名单、PATCH 三态字段、统一 JSON 响应、五位业务码和多语言提示 |
+| 视图和原生 SQL | 支持数据库视图、物化视图、CTE、UNION 和窗口查询。默认只读，只有可靠唯一键才生成详情 |
+| 基础测试 | 各层的 `*_test.go` 从本包 `testdata/` 加载 JSON。验证参数、业务调用、SQL 绑定和异常路径 |
+| 工程验证 | 格式化、依赖整理、静态检查、测试和编译。具备隔离数据库时再验证实际 SQL 与 HTTP 行为 |
+
+进一步阅读 [SQL 约束](references/schema.md)、[CRUD 与分页](references/api.md)、[只读查询](references/queries.md)、[响应协议](references/response.md) 和 [基础设施](references/platform.md)。
+
+## 5. 生成流程
+
+1. **输入 SQL**。提供建表脚本、已有迁移、视图定义或只读查询，指定目标目录和已知的数据库方言。
+2. **分析结构**。合并同一方言下的相关定义，区分可写实体和只读投影，识别键、约束、可见范围和业务包归属。无法从 SQL 确定的业务规则列为待确认项。
+3. **解析配置**。结合用户指定的技术选型、目标项目已有约定和 Skill 默认值，确定 Go Module、驱动、路由前缀、功能开关及测试布局。
+4. **生成工程**。选择所需模板，替换模块路径和业务名，补齐具体实现并注册 Router。按配置生成 Swagger、测试数据和启动文档。
+5. **验证结果**。运行 `gofmt`、`go mod tidy`、`go vet ./...`、`go test ./...` 和 `go build ./...`。核对生成的路由与读写范围，说明实际完成的验证和仍需准备的环境。
+
+生成项目的 README 记录本次实际输出、运行配置、启动命令和验证状态。目录树依据最终文件清单整理，关闭的功能不列为已提供。已有 README 保留人工说明。验收要求见 [测试与文档](references/verification.md)。
+
+### 安装与调用
+
+在目标项目目录安装到 Codex。需要用户级安装时追加 `-g`。
+
+```bash
+npx skills add JFeng2048/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold -a codex
+```
+
+安装后，AI Agent 会读取 [SKILL.md](SKILL.md) 中的生成规则。要复现第 2 节的输入，可以准备这两个文件。
+
+```sql
+-- schema.sql
+CREATE TABLE item (
+    id         BIGSERIAL PRIMARY KEY,
+    name       TEXT NOT NULL UNIQUE,
+    category   TEXT NOT NULL,
+    deleted_at TIMESTAMPTZ
+);
+```
+
+```sql
+-- views.sql
+CREATE VIEW category_totals AS
+SELECT category AS group_key, COUNT(*) AS item_count
+FROM item
+WHERE deleted_at IS NULL
+GROUP BY category;
+```
+
+然后向 AI Agent 提出任务。
+
+```text
+$sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 views.sql，
+在 ./catalog 初始化 Go RESTful API 项目，使用 PostgreSQL。
+为 item 生成 CRUD、分类筛选和软删除，为 category_totals 生成只读概览。
+保留生产代码与测试数据的边界，生成 Swagger，并运行基础验证。
+```
+
+## 6. 配置说明
+
+### 6.1 生成选项
+
+[defaults.yaml](assets/config/defaults.yaml) 供 AI Agent 在生成项目时参考。可以在需求中明确覆盖默认值。生成后的应用运行时无需读取 Skill 目录。
+
+| 配置项 | 默认值 | 作用 |
+| --- | --- | --- |
+| `project.module` | `auto` | 从项目或用户指定的 Go Module 路径确定 |
+| `project.http` / `project.orm` | `gin` / `gorm` | Web 框架和数据访问工具 |
+| `project.layout` | `modular_monolith` | 模块化单体 |
+| `architecture.group_by` | `business` | 按业务能力组织每层的包 |
+| `architecture.repository_interfaces` | `consumer_service` | Service 声明消费方接口 |
+| `architecture.transactions` | `reuse_outer` | 已有事务时复用外层事务 |
+| `architecture.agents_md` | `true` | 生成应用根目录的开发约定 |
+| `database.dialect` | `auto` | 依据输入识别 MySQL 或 PostgreSQL |
+| `database.soft_delete` / `database.relationships` | `auto` / `auto` | 根据约束、注释和已有设计推导，歧义需核实 |
+| `api.prefix` | `/api/v1` | API 路由前缀 |
+| `api.page_size` / `api.max_page_size` | `20` / `100` | 默认和最大分页大小 |
+| `api.projections.read_only` | `true` | 查询投影默认只读 |
+| `api.default_language` / `api.languages` | `zh-CN` / `[zh-CN, en]` | 默认语言和可用语言 |
+| `tests.data_scope` / `tests.data_dir` | `package` / `testdata` | JSON 用例随被测包存放 |
+
+### 6.2 功能开关
+
+| 开关 | 默认值 | 范围 |
+| --- | --- | --- |
+| `features.swagger` | `true` | 生成 Swagger 文档 |
+| `features.swagger_ui_environments` | `[development]` | 默认仅开发环境提供 Swagger UI |
+| `features.docker` | `true` | 提供 Dockerfile 和 Compose 配置 |
+| `features.jwt` | `true` | 提供可选令牌工具和中间件接入点。实际登录、鉴权与授权策略由项目决定 |
+| `features.redis` | `false` | 按需接入缓存基础设施 |
+| `features.rbac` | `false` | 默认不配置角色和权限规则 |
+
+### 6.3 应用运行配置
+
+示例应用使用 `APP_ENV=dev` 选择 `configs/config.dev.yaml`。配置按 **程序默认值 → 基础 YAML → 当前环境 YAML → 已绑定的环境变量** 依次覆盖。下面两段摘自示例中的连接池配置。
 
 ```yaml
 # configs/config.yaml
-http:
-  address: ":8080"
-  read_timeout: 10s
-  write_timeout: 15s
-  shutdown_timeout: 10s
 database:
   dialect: postgres
   max_open: 30
   max_idle: 10
-  lifetime: 30m
-  ping_timeout: 3s
-logger:
-  level: info
-api:
-  prefix: /api/v1
-  page_size: 20
-  max_page_size: 100
-  default_language: zh-CN
-  languages: [zh-CN, en]
-  swagger_ui: false
 ```
 
 ```yaml
 # configs/config.dev.yaml
 database:
   max_open: 12
-logger:
-  level: debug
-api:
-  swagger_ui: true
 ```
 
-如果 `loader.go` 将 `DB_MAX_OPEN` 绑定到 `database.max_open`，开发环境再设置 `DB_MAX_OPEN=16`，最终连接池上限为 **16**。未覆盖的 `max_idle` 仍为 **10**。若改成 `DB_MAX_OPEN=8`，空闲连接上限超过总连接上限，应用应在启动时给出明确的配置错误。
-
-对应的 `.env.example` 可以这样写。空值提醒部署人员通过运行环境或密钥服务提供实际值。
-
-```dotenv
-APP_ENV=dev
-DB_MAX_OPEN=16
-DB_DSN=
-# 启用 JWT 时提供
-JWT_SECRET=
-# 启用需要认证的缓存时提供
-CACHE_PASSWORD=
-```
-
-`.env.example` 只是变量清单。运行环境需要实际注入变量，或由项目明确加载本地环境文件。数据库 DSN、JWT 签名密钥和缓存凭据不写进受版本控制的 YAML，也不输出到日志。
+开发环境中，`max_open` 为 12，`max_idle` 继承基线值 10。再显式绑定并设置 `DB_MAX_OPEN=16` 后，连接池上限为 16。数据库 DSN、签名密钥和缓存凭据通过运行环境或密钥服务注入，`.env.example` 仅列出变量名和使用说明。
 
 #### 每类配置如何生效
 
@@ -354,124 +656,17 @@ CACHE_PASSWORD=
 | `cache.go` | `address`、`CACHE_PASSWORD`、`timeout` | 仅在启用缓存时构造客户端。按应用是否依赖缓存决定就绪检查策略 |
 | `middleware.go` | `trusted_proxies`、`allowed_origins`、`rate_limit` | 全局或路由组中间件使用。按实际部署配置可信代理、跨域来源和限流范围 |
 
-### 按任务找文件
+上表列出可用的配置拆分方式，具体类型和字段以目标项目的 `internal/config/` 为准。示例中日志级别、中间件和 JWT 配置没有拆成单独文件。
 
-| 想改什么 | 先看哪里 | 同步检查 |
-| --- | --- | --- |
-| 改开发环境端口 | `configs/config.dev.yaml` 的 `http.address` | 变量覆盖、容器端口和反向代理 |
-| 新增一个数据库连接参数 | `internal/config/database.go` | `loader.go`、`validate.go`、`providers.go`、`infra/database/database.go` 和配置用例 |
-| 给用户列表新增过滤条件 | `internal/dto/user/user_filter.go` | Handler 校验、Service 允许范围、Repository 列表与计数、Swagger 和三层测试 |
-| 给用户详情增加订单查询 | `internal/router/v1/user.go` 和 `internal/handler/v1/user/` | `service/user/user_repository.go` 声明方法，`repository/user/user_order.go` 实现查询 |
-| 修改独立报表的分组口径 | `internal/repository/overview/sql/source.sql` | 投影别名、`overview_response.go`、关联数据可见性、总数和稳定排序 |
-| 修改公共错误提示 | `internal/shared/response/locales/` 下的中英文字典 | 若新增业务码，同步 `errcode/code.go`、响应测试、接口文档和 `docs/error-codes.md` |
-| 增加一张表或视图 | `database/schema/` 或现有 `database/migrations/` | 先确认迁移策略，再按业务归属决定是否需要 Model、接口和测试 |
+## 7. 职责边界与限制
 
-**数据库文件的分工**也可以按操作区分。改连接参数看 `internal/config/database.go`，改建连逻辑看 `internal/infra/database/database.go`，改表结构看根目录 `database/`，改查询看 `internal/repository/<业务>/`。已有迁移历史时沿用该历史，不能把全量建库文件和初始迁移对同一数据库重复执行。
+这个 Skill 可以理解为**面向 Go RESTful API 的增强版 `go mod init`**。它负责把 SQL 和明确的工程要求转成可编译、可启动、便于继续开发的项目起点。交付重点是工程结构、基础设施、基础代码和验证结果。
 
-## 二、业务包归属规则
+完整的业务开发 Agent 还需要处理以下工作，这些都超出了当前 Skill 的初始化范围。
 
-先看调用者要查看或修改什么，再决定在哪个包实现。表的数量、SQL 长度和视图名称都不能单独决定归属。
+- 根据复杂 PRD 推导业务流程、状态机以及 PRD 与 SQL 之间的业务映射。
+- 决定哪些业务功能应保留、裁剪或下线，持续开发和迭代业务功能。
+- 实现项目专属的登录、鉴权、RBAC、数据权限及组织隔离策略。
+- 清理既有项目的冗余代码、全面重构或长期维护工程。
 
-| 需求 | 代码归属 |
-| --- | --- |
-| 在用户详情页查询该用户的订单 | `user` 包，可在 `repository/user/user_order.go` 中实现 |
-| 在订单列表中筛选下单人 | `order` 包，用户信息是筛选条件 |
-| 改用视图加速已有列表 | 保留原业务包和接口，替换仓储查询 |
-| 经营概览汇总多个独立业务 | 按用途新建 `overview` 包，沿用同样的三层结构 |
-| 查询只有投影，没有对应的实体表 | 使用结果 DTO，不为它虚构表、Model 或写接口 |
-
-复杂度增加时优先在包内拆文件。`*_query.go`、`*_statistics.go` 和 `*_scope.go` 都可以给同一个 Repository 增加方法。默认不单独创建 `usecase/`、`query/`、`domain/` 或统一接口目录。详见 [分包与依赖规则](references/project.md)。
-
-## 三、三层职责与依赖
-
-| 位置 | 负责 | 边界 |
-| --- | --- | --- |
-| Handler | HTTP 参数绑定与校验、调用 Service、转换响应 | 不直接访问 Repository 或数据库 |
-| Service | 业务校验、资源授权、跨仓储协作和事务范围 | 在本包声明小接口，不传递 Gin 或 GORM 对象，不写 SQL |
-| Repository | 加载和保存实体或聚合、条件分页、JOIN、统计和原生 SQL | 不反向引用 Service 或 Handler，不编排业务流程 |
-| DTO | 请求、筛选、响应和只读投影 | 接口与实现引用相同的具名类型，避免跨层重复定义 |
-| Model | 按数据库实际表名、字段、类型和键进行映射 | 避免将整个数据库对象直接返回给客户端 |
-
-`service/user/user_repository.go` 声明接口，`repository/user/user_repository.go` 提供具体类型和方法。前者可以只需要后者的一部分能力。一个 Service 可以消费多个仓储，不要求它们同名。`internal/app` 用构造函数注入实现。
-
-**infra** 放可脱离具体业务复用的技术实现，包括数据库连接、事务执行、日志和缓存客户端。**shared** 放跨业务语义一致的公共能力，包括响应协议、通用错误码、分页和校验。业务规则、专属错误、枚举与缓存策略留在业务包。避免创建没有明确职责的 `utils`、`helper`、`common`、`base` 等集中目录。
-
-## 四、SQL 与接口生成规则
-
-### 可写实体
-
-根据主键、默认值、生成列、可空性、唯一键、CHECK、注释和关联关系确定接口能力。默认支持创建、详情、部分修改、删除、条件分页。复合主键使用全部键值。缺少可靠定位条件时不生成可能误改多行的接口。
-
-- 创建操作保留数据库默认值。PATCH 区分未提交、显式 null、0 和 false。
-- 识别软删除的存活条件和删除写入值，详情、修改、列表、计数、JOIN 和原生 SQL 均遵守可见范围。普通状态字段不能直接推断为删除标记。
-- 区分物理外键和有证据的业务关联。写入时校验引用和数据权限。软删除不会触发数据库 ON DELETE，级联、限制删除或置空按明确业务规则执行。
-
-### 视图和复杂 SQL
-
-支持普通视图、替换视图、目标引擎支持的物化视图，以及 SELECT、CTE、UNION、窗口函数和聚合查询。对完整语句做只读检查，默认生成 **GET 列表**。仅在结果具有可靠唯一键时增加 GET 详情。不会因视图可更新而自动开放写接口，也不会在读取时自动刷新物化视图。
-
-- 聚合前先过滤无权访问和已删除的源行，聚合后按最终结果行计数。排序使用白名单并追加稳定的平局条件。
-- 简单查询可使用 GORM，长 SQL 放在仓储包内的 `sql/`，用 `go:embed` 嵌入。所有参数值通过驱动绑定，客户端不能提交 SQL 片段。
-- MySQL 与 PostgreSQL 共享业务代码及可移植的 Repository。按配置选择驱动，只有出现方言差异才拆分对应的 SQL 或实现。
-
-进一步阅读 [数据库约束](references/schema.md)、[CRUD 与条件查询](references/api.md)、[只读 SQL 指南](references/queries.md) 和 [三层只读示例](assets/patterns/readonly/internal/)。
-
-## 五、事务规则
-
-一个 Repository 可以在同一持久化边界内保存主记录和关联明细。跨多个仓储的操作由 Service 确定事务范围。使用 [事务执行器](assets/templates/internal/infra/database/transaction.go.tmpl) 从同一个事务句柄构造参与本次操作的仓储。
-
-事务内的关联校验、写入和回读都使用这些仓储。任一步失败返回错误并整体回滚，提交成功才响应。已有外层事务时不能使用根连接另开独立事务。跨不同数据库实例或外部系统时需要单独设计一致性策略。
-
-## 六、响应和测试规则
-
-HTTP 按实际状态返回。JSON 中使用五位业务码，前三位表示 HTTP 状态，后两位细分原因。例如 HTTP 200 对应 20000，HTTP 201 对应 20100，HTTP 403 对应 40300。按 Accept-Language 翻译提示，保留稳定的机器字段和请求 ID。数据库异常不能直接暴露给客户端。详见 [响应协议](references/response.md) 与 [基础设施和认证](references/platform.md)。
-
-每一层的测试和 JSON 用例放在被测包目录内。即使三层都有 `list.json`，各自的测试也只读取自己包下的文件。
-
-```go
-cases := testutil.LoadCases[ListCase](t, "list.json")
-```
-
-| 测试位置 | 默认验证内容 |
-| --- | --- |
-| Handler | HTTP 状态、业务码、响应结构、语言和读写路由边界 |
-| Service | 业务规则、依赖调用、拒绝路径和事务协调 |
-| Repository | 参数绑定、SQL、过滤、投影和分页 |
-| integration / e2e | 真实约束、跨仓储回滚和完整请求流程 |
-
-公共测试工具提供 [JSON 加载方法](assets/templates/test/testutil/loader.go.tmpl)，可以按需增加测试库和 HTTP 请求辅助函数。跨包共享的数据库夹具按引擎维护。完整构建和 Swagger 验收见 [测试与文档](references/verification.md)。
-
-## 七、持续开发和已有项目
-
-新项目在根目录生成 [AGENTS.md](assets/templates/AGENTS.md.tmpl)，记录当前项目的分包、数据访问、事务、测试和文档约定。已有项目按变更范围增量合并。保留既有路由、测试、配置和手写业务逻辑，避免重复注册。旧项目无需为新增一个接口整体搬迁。涉及删除字段、重命名、收窄类型等变更时先说明影响。
-
-## 八、安装和使用
-
-在目标项目目录安装到 Codex。需要用户级安装时追加 `-g`。
-
-```bash
-npx skills add JFeng2048/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold -a codex
-```
-
-**从建表语句创建项目**
-
-```text
-$sql-to-gin-restfulapi-scaffold 根据 schema.sql 和设计文档生成可运行的 Go API。
-识别软删除和关联约束，生成条件分页、Swagger、包内测试和 AGENTS.md。
-```
-
-**在已有业务中追加查询**
-
-```text
-$sql-to-gin-restfulapi-scaffold 根据查询文件，在用户详情中增加订单分页。
-沿用用户业务包和现有权限规则，不改变已有 CRUD 接口。
-```
-
-**只生成独立报表**
-
-```text
-$sql-to-gin-restfulapi-scaffold 根据 overview.sql 生成独立概览的只读接口。
-支持分组过滤和稳定分页，验证总数与结果一致，不创建写接口。
-```
-
-技能入口见 [SKILL.md](SKILL.md)，新项目默认选项见 [defaults.yaml](assets/config/defaults.yaml)。以上示例帮助说明代码归属，表名、业务名、字段和数据库配置均由目标项目决定。
+这些后续工作计划由独立的**业务开发 Skill** 和**项目维护 Skill** 分别承担。当前 Skill 可以独立完成初始化，不依赖这些后续工具。

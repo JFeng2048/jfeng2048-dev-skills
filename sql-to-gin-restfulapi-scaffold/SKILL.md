@@ -19,7 +19,8 @@ description: 从 MySQL 或 PostgreSQL 的 DDL、视图、物化视图和查询 S
 1. 按 [项目结构与边界](references/project.md) 组织模块化单体。业务调用固定为 Handler → Service → Repository。每个业务包分别落到 internal/handler/v1、internal/service、internal/repository 和 internal/dto 下。Service 在本包的 `<业务>_repository.go` 声明小接口，在 `<业务>_service.go` 提供业务操作与事务编排。Repository 提供具体实现，允许跨表持久化和复杂查询。技术设施归入 infra。默认不创建独立的 usecase、query 或接口层。
 2. 按 [接口与查询](references/api.md) 为可写实体生成适用的 CRUD 和条件分页，为只读资源仅实现已确认的读取能力。按 [基础设施与认证](references/platform.md) 装配连接池、日志、中间件、JWT 和生命周期。遵循 [响应与多语言](references/response.md)，统一 HTTP 状态、五位业务码、请求 ID 和翻译。单引擎保留目标驱动，双引擎共用业务逻辑和可移植的仓储实现。
 3. 从 [通用模板](assets/templates/) 只选需要的文件，保留相对路径，替换 `{{MODULE}}` 并去掉 `.tmpl` 后缀。按实际路径、语言和配置适配。新建应用将 [开发规范模板](assets/templates/AGENTS.md.tmpl) 写为应用根目录的 **AGENTS.md**，已有规范按实际改动合并，保留手写约定。业务示例仅按需适配，不保留示例名、未渲染标记或空实现。
-4. 按 [测试与文档](references/verification.md) 生成包内 testdata、Go 测试、Swagger、启动说明和实际项目的架构文档。检查生成结果并修复可解决的问题。
+4. 按 [测试与文档](references/verification.md) 生成包内 testdata、Go 测试、Swagger 和实际项目的架构文档。检查生成结果并修复可解决的问题。
+5. 在**生成的 Gin 项目根目录**用 [应用 README 模板](assets/templates/README.md.tmpl) 写入中文 `README.md`，保留英文技术术语。根据最终文件清单、已注册的路由、实际配置和验证结果填写七节，完整展开项目结构并逐文件说明。应用文档面向使用和维护该服务的开发者。不要复制技能介绍、安装命令、其他项目的示例目录或未启用的模块。已有项目仅更新受影响的内容，保留手写说明。
 
 仅追加接口时也要检查实际目录和方法是否符合上述映射。每个被测包从本包 `testdata/*.json` 加载用例。没有既有响应实现时复用模板。参数错误与数据库故障分开处理，禁止将仓储错误原文作为 HTTP 400 或直接返回给客户端。核验成功、拒绝和失败路径。
 

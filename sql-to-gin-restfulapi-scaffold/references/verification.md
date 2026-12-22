@@ -24,3 +24,9 @@
 - 按具体资源描述泛型响应，例如 `@Success 200 {object} response.Response[UserPage]`，若生成器无法解析则定义有具体 data 类型的文档 DTO。错误响应带字段明细与示例，HTTP 403 对应 40300、404 对应 40400。不要把所有响应都写成无法展开的 object。注释示例中的业务码和语言要与实际响应一致。
 - 从项目根使用兼容版本的 `swag init -g cmd/api/main.go -o api --parseInternal` 生成 docs.go、swagger.json 和 swagger.yaml。遇到根目录没有 Go 文件且泛型类型无法解析时，用 -d 列举实际含 Go 源码的包目录并相对第一项指定入口，例如 `swag init -d cmd/api,internal/shared/response,internal/shared/errcode -g main.go -o api --parseInternal`。按项目补入 Handler、DTO 等具体包。先生成再编译注册生成包。仅按需解析依赖。Gin 注册 UI，默认开发环境 `/swagger/index.html`，生产关闭或授权。提供可重复执行的文档生成命令和请求示例。检查规范文件可解析、路由和参数一致、引用均可解析、敏感字段未暴露。
 - 按项目实际入口完成 gofmt、go mod tidy、go vet ./...、go test ./...、go build ./...，对新增并发逻辑在环境允许时运行 go test -race ./...。运行可用的 DB 集成测试和 HTTP 冒烟。检查 README 的配置、数据库准备、启动和测试命令可用，同一 DDL 再次生成不改变无关代码。
+
+## 生成项目的 README 验收
+
+- 在应用根目录核对 [README 模板](../assets/templates/README.md.tmpl) 的输出。目录树覆盖本次交付的源文件、配置示例、测试数据、文档和部署文件。移除模板后缀及全部占位符。排除版本控制元数据、本地秘密、临时缓存和构建二进制。树内每个路径在项目中都应存在。按需生成的文件标明用途，未生成的扩展能力不放进树中。
+- 逐项对照 go.mod、配置加载器、Router、Swagger 和测试结果。区分已装配到路由的中间件与仅提供的工具函数，不能因存在 JWT 工具就宣称接口已受保护。只记录真实运行过的验证，标明未连接的外部依赖。
+- README 中的命令从该应用根目录执行，链接只指向可访问的文档。初始化后应可脱离 Skill 仓库阅读和使用。

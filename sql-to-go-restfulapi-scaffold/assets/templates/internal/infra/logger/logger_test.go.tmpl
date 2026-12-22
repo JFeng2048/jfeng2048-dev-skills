@@ -1,0 +1,22 @@
+package logger
+
+import (
+	"testing"
+
+	"{{MODULE}}/test/testutil"
+)
+
+func TestConfig(t *testing.T) {
+	type sample struct {
+		Name, Level, Format, Output, Want string
+		Invalid                           bool
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "config.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			log, err := New(Config{Level: tc.Level, Format: tc.Format, Output: tc.Output})
+			if (err != nil) != tc.Invalid || (err == nil && log.GetLevel().String() != tc.Want) {
+				t.Fatalf("level %v, error %v", log.GetLevel(), err)
+			}
+		})
+	}
+}

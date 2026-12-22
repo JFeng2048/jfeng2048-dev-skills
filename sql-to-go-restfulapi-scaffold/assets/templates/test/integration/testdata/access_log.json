@@ -1,0 +1,5 @@
+[
+  {"name":"healthy","path":"/health/live","route":"/health/live","status":200,"level":"info"},
+  {"name":"request context","path":"/health/ready","route":"/health/ready","status":503,"level":"error"},
+  {"name":"unknown URL","path":"/secret-value","route":"unmatched","status":404,"level":"warn"}
+]

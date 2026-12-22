@@ -1,0 +1,60 @@
+package logger
+
+import (
+	"errors"
+	"io"
+	"os"
+	"time"
+
+	"github.com/rs/zerolog"
+)
+
+type Config struct {
+	Level, Format, Output string
+}
+
+func New(cfg Config) (zerolog.Logger, error) {
+	level := zerolog.InfoLevel
+	switch cfg.Level {
+	case "", "info":
+	case "debug":
+		level = zerolog.DebugLevel
+	case "warn":
+		level = zerolog.WarnLevel
+	case "error":
+		level = zerolog.ErrorLevel
+	default:
+		return zerolog.Logger{}, errors.New("invalid logging.level")
+	}
+	var out io.Writer = os.Stdout
+	switch cfg.Output {
+	case "", "stdout":
+	case "stderr":
+		out = os.Stderr
+	default:
+		return zerolog.Logger{}, errors.New("invalid logging.output")
+	}
+	switch cfg.Format {
+	case "", "json":
+	case "console":
+		out = zerolog.ConsoleWriter{Out: out, NoColor: true}
+	default:
+		return zerolog.Logger{}, errors.New("invalid logging.format")
+	}
+	return zerolog.New(out).Level(level).With().Timestamp().Logger(), nil
+}
+
+// Access accepts a registered route pattern, never the incoming URL.
+func Access(log zerolog.Logger, method, route string, status int, elapsed time.Duration) {
+	if route == "" {
+		route = "unmatched"
+	}
+	level := zerolog.InfoLevel
+	if status >= 500 {
+		level = zerolog.ErrorLevel
+	} else if status >= 400 {
+		level = zerolog.WarnLevel
+	}
+	log.WithLevel(level).Str("method", method).Str("route", route).
+		Int("status", status).Int64("duration_ms", elapsed.Milliseconds()).Msg("http request")
+}

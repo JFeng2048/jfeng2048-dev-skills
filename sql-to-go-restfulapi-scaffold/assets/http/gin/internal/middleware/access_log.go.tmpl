@@ -1,0 +1,20 @@
+package middleware
+
+import (
+	"time"
+
+	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog"
+
+	"{{MODULE}}/internal/infra/logger"
+)
+
+func AccessLog(base zerolog.Logger) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		log := base.With().Str("request_id", c.GetString("request_id")).Logger()
+		c.Request = c.Request.WithContext(log.WithContext(c.Request.Context()))
+		c.Next()
+		logger.Access(log, c.Request.Method, c.FullPath(), c.Writer.Status(), time.Since(start))
+	}
+}

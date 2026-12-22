@@ -1,0 +1,9 @@
+[
+  {"name":"defaults","want":"info"},
+  {"name":"development","level":"debug","format":"console","output":"stderr","want":"debug"},
+  {"name":"warnings","level":"warn","format":"json","output":"stdout","want":"warn"},
+  {"name":"errors","level":"error","want":"error"},
+  {"name":"unknown level","level":"verbose","invalid":true},
+  {"name":"unknown format","format":"xml","invalid":true},
+  {"name":"unknown output","output":"local.log","invalid":true}
+]

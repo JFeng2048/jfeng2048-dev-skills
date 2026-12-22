@@ -1,0 +1,54 @@
+package middleware
+
+import (
+	"net/http"
+	"strings"
+	"time"
+
+	"github.com/rs/zerolog"
+
+	"{{MODULE}}/internal/infra/logger"
+)
+
+func AccessLog(base zerolog.Logger) func(http.Handler) http.Handler {
+	return func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			start := time.Now()
+			log := base.With().Str("request_id", ID(r.Context())).Logger()
+			r = r.WithContext(log.WithContext(r.Context()))
+			dst := &accessWriter{ResponseWriter: w}
+			next.ServeHTTP(dst, r)
+			if dst.status == 0 {
+				dst.status = http.StatusOK
+			}
+			// ServeMux can return a literal redirect path for slash redirects.
+			// Only keep the template from a registered method pattern.
+			route := ""
+			if !strings.HasPrefix(r.Pattern, "/") {
+				_, route, _ = strings.Cut(r.Pattern, " ")
+			}
+			logger.Access(log, r.Method, route, dst.status, time.Since(start))
+		})
+	}
+}
+
+type accessWriter struct {
+	http.ResponseWriter
+	status int
+}
+
+func (w *accessWriter) Unwrap() http.ResponseWriter { return w.ResponseWriter }
+
+func (w *accessWriter) WriteHeader(status int) {
+	if w.status == 0 && (status >= 200 || status == http.StatusSwitchingProtocols) {
+		w.status = status
+	}
+	w.ResponseWriter.WriteHeader(status)
+}
+
+func (w *accessWriter) Write(p []byte) (int, error) {
+	if w.status == 0 {
+		w.status = http.StatusOK
+	}
+	return w.ResponseWriter.Write(p)
+}

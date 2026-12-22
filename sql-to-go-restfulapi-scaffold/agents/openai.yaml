@@ -1,0 +1,4 @@
+interface:
+  display_name: "SQL 生成 Go REST API"
+  short_description: "用 net/http 或 Gin 搭配 sqlc 或 GORM 生成三层 Go API"
+  default_prompt: "使用 $sql-to-go-restfulapi-scaffold 根据我的 SQL 按业务分包生成 Go API，为可写实体生成 CRUD，为视图与复杂查询生成只读接口并验证。"

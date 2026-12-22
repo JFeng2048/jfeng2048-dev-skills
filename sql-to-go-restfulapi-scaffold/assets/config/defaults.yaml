@@ -1,0 +1,65 @@
+# 项目已有约定或用户指定的值优先。auto 表示根据 DDL 和设计文档推导。
+project:
+  module: auto
+  go_version: "1.27"
+  http: nethttp # nethttp（net/http） | gin
+  data_access: sqlc # sqlc | gorm，兼容旧 project.orm
+  layout: modular_monolith
+  logger: zerolog
+logging:
+  level: info
+  format: json # json | console
+  output: stdout # stdout | stderr
+architecture:
+  layers: [handler, service, repository]
+  group_by: business
+  repository_interfaces: consumer_service
+  queries: repository_package
+  infrastructure_dir: internal/infra
+  transactions: reuse_outer
+  owners: {} # 覆盖具体资源或操作的业务归属
+  agents_md: true
+database:
+  dialect: auto
+  migrations: goose # goose | none，已有项目沿用原方案
+  table_prefix: ""
+  soft_delete: auto
+  relationships: auto
+  tables: {} # 按 schema.table 覆盖 key、active、deleted、relations、expose
+api:
+  prefix: /api/v1
+  routing:
+    root: internal/router
+    version: v1
+    module_entry: router.go
+    resource_file: "{module}_resource.go"
+    split_resources: on_demand
+    preserve_existing: true
+  # 新建项目无既有约定时使用。路径与 api.prefix 相互独立。
+  swagger_path: /swagger/
+  health:
+    live: /health/live
+    ready: /health/ready
+  resource: preserve_number_kebab_case
+  fields: snake_case
+  projections:
+    read_only: true
+    detail_key: verified_unique_only
+  page: 1
+  page_size: 20
+  max_page_size: 100
+  code_suffix_digits: 2
+  default_language: zh-CN
+  languages: [zh-CN, en]
+features:
+  jwt: true
+  swagger: true
+  swagger_ui_environments: [development]
+  redis: false
+  rbac: false
+  docker: true
+tests:
+  data_scope: package
+  data_dir: testdata
+  shared_fixtures: test/fixtures
+  format: json

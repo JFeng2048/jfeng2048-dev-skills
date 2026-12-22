@@ -1,0 +1,63 @@
+package logger
+
+import (
+	"context"
+	"errors"
+	"time"
+
+	"github.com/rs/zerolog"
+	gormlog "gorm.io/gorm/logger"
+)
+
+type gormLogger struct {
+	base  zerolog.Logger
+	level gormlog.LogLevel
+	slow  time.Duration
+}
+
+func GORM(base zerolog.Logger, slow time.Duration) gormlog.Interface {
+	return gormLogger{base: base, level: gormlog.Warn, slow: slow}
+}
+
+func (l gormLogger) LogMode(level gormlog.LogLevel) gormlog.Interface {
+	l.level = level
+	return l
+}
+
+func (l gormLogger) from(ctx context.Context) *zerolog.Logger {
+	if log := zerolog.Ctx(ctx); log.GetLevel() != zerolog.Disabled {
+		return log
+	}
+	return &l.base
+}
+
+// GORM arguments and formatted statements may contain credentials or row values.
+func (l gormLogger) Info(ctx context.Context, _ string, _ ...any) {
+	if l.level >= gormlog.Info {
+		l.from(ctx).Info().Msg("gorm info")
+	}
+}
+
+func (l gormLogger) Warn(ctx context.Context, _ string, _ ...any) {
+	if l.level >= gormlog.Warn {
+		l.from(ctx).Warn().Msg("gorm warning")
+	}
+}
+
+func (l gormLogger) Error(ctx context.Context, _ string, _ ...any) {
+	if l.level >= gormlog.Error {
+		l.from(ctx).Error().Msg("gorm error")
+	}
+}
+
+func (l gormLogger) Trace(ctx context.Context, start time.Time, _ func() (string, int64), err error) {
+	elapsed := time.Since(start)
+	switch {
+	case l.level >= gormlog.Error && err != nil && !errors.Is(err, gormlog.ErrRecordNotFound):
+		l.from(ctx).Error().Int64("duration_ms", elapsed.Milliseconds()).Msg("database query failed")
+	case l.level >= gormlog.Warn && l.slow > 0 && elapsed >= l.slow:
+		l.from(ctx).Warn().Int64("duration_ms", elapsed.Milliseconds()).Msg("slow database query")
+	case l.level >= gormlog.Info:
+		l.from(ctx).Info().Int64("duration_ms", elapsed.Milliseconds()).Msg("database query")
+	}
+}

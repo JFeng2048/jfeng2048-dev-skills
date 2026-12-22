@@ -59,7 +59,7 @@ Before modeling, classify the input and ask only the product decisions that woul
 
 8. **Verify.** If a database is available, run the script on that engine (local Postgres matching the detected version, or Docker `postgres:18` only when the design targets 18; local MySQL or Docker `mysql:8.4`; a Supabase branch of the same major version), insert a few rows, and `EXPLAIN` the key queries to confirm the planned indexes are used. When targeting both, verify each script on its own engine. Otherwise, walk each known query against the schema by hand, using the SQL the application will actually run. Then check the list below.
 
-9. **Hand off a backend only when the script matches the scaffold.** In this repo, `sql-to-fastapi-restfulapi-scaffold`, `sql-to-flask-restfulapi-scaffold`, `sql-to-gin-restfulapi-scaffold`, and `sql-to-springboot-restfulapi-scaffold` consume MySQL `CREATE TABLE` and do not execute DDL. Pass them `schema.mysql.sql` when the user asks for an API next. Do not pass a PostgreSQL script to those skills. This skill does not move data between providers.
+9. **Hand off a backend only when the script matches the scaffold.** For `sql-to-go-restfulapi-scaffold`, pass the matching MySQL or PostgreSQL DDL. In this repo, `sql-to-fastapi-restfulapi-scaffold`, `sql-to-flask-restfulapi-scaffold`, and `sql-to-springboot-restfulapi-scaffold` consume MySQL `CREATE TABLE` and do not execute DDL. Pass them `schema.mysql.sql` when the user asks for an API next. Do not pass a PostgreSQL script to those skills. This skill does not move data between providers.
 
 ## Checks before delivering
 

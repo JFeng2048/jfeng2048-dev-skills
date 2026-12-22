@@ -1,0 +1,95 @@
+# {{PROJECT_NAME}}
+
+## 1. 项目介绍
+
+{{PROJECT_PURPOSE}}
+
+本项目由 Go RESTful API 项目初始化与代码生成 Skill 根据 SQL 和工程配置创建。Skill 统一 Go Module、工程结构、数据访问和基础测试的写法，减少重复的初始化工作，让 AI Agent 可以在可运行的工程上继续开发。本文记录当前应用的实际结构、使用方法和验证范围。
+
+### 技术栈
+
+| 用途 | 技术与模块路径 | 版本 | 使用阶段 |
+| --- | --- | --- | --- |
+{{TECH_STACK_ROWS}}
+
+## 2. 项目结构
+
+{{TREE_LEGEND}}
+
+```text
+{{PROJECT_TREE}}
+```
+
+### 启动与请求路径
+
+{{STARTUP_FLOW}}
+
+{{REQUEST_FLOW}}
+
+### Router 目录与扩展
+
+根 Router 组装全局 Middleware、文档、健康检查和 V1。业务模块在 `internal/router/v1/router.go` 注册一次。每个模块从 `router.go` 和一个 `<业务>_resource.go` 开始，新增操作先在已有 Resource 中绑定，出现独立子资源时再拆分。
+
+{{ROUTER_CONTRACT}}
+
+## 3. 架构设计与设计理念
+
+{{APPLICATION_ARCHITECTURE}}
+
+默认工程采用 Modular Monolith（模块化单体），围绕业务组织 Handler → Service → Repository。消费方 Service 声明接口、决定事务范围，Infrastructure 提供通用事务执行能力。DTO 参考 FastAPI Schema 的思路，独立描述 HTTP/API 契约。Model 只描述持久化结构。Repository 可以实现完整 CRUD、跨表读写和统计，但只开放当前应用需要的操作。Shared 只接收职责明确的公共能力。没有实际职责时不创建空目录、空接口或额外层次。
+
+| 职责 | 在本项目中的实现 |
+| --- | --- |
+| Handler | {{HANDLER_ROLE}} |
+| Service | {{SERVICE_ROLE}} |
+| Repository | {{REPOSITORY_ROLE}} |
+| DTO | {{DTO_ROLE}} |
+| Model | {{MODEL_ROLE}} |
+| Infrastructure | {{INFRA_ROLE}} |
+| Shared | {{SHARED_ROLE}} |
+
+{{TRANSACTION_SCOPE}}
+
+## 4. 核心功能
+
+{{ROUTES_AND_CAPABILITIES}}
+
+{{API_EXAMPLE}}
+
+## 5. 生成流程
+
+{{SQL_INPUT_AND_GENERATION}}
+
+{{DATA_ACCESS}}
+
+{{MIGRATIONS}}
+
+### 准备和启动
+
+{{PREREQUISITES_AND_SETUP}}
+
+```bash
+{{START_COMMANDS}}
+```
+
+### 工程验证
+
+```bash
+{{CHECK_COMMANDS}}
+```
+
+{{VERIFICATION_RESULTS}}
+
+## 6. 配置说明
+
+{{CONFIG_LOADING_ORDER}}
+
+{{RUNTIME_SETTINGS_AND_SWITCHES}}
+
+{{LOGGING}}
+
+## 7. 职责边界与限制
+
+项目初始化的目标类似面向 Go RESTful API 的增强版 `go mod init`。它提供可继续开发的工程基础。复杂 PRD 与 SQL 的业务映射、功能裁剪、完整鉴权与 RBAC、冗余代码清理和业务迭代属于后续开发与维护工作，计划由独立的业务开发 Skill 和项目维护 Skill 分别承担。
+
+{{PROJECT_LIMITS_AND_NEXT_STEPS}}

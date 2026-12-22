@@ -1,0 +1,75 @@
+package resource
+
+import (
+	"errors"
+	"strconv"
+
+	"github.com/gin-gonic/gin"
+	"github.com/rs/zerolog"
+
+	dto "{{MODULE}}/internal/dto/resource"
+	service "{{MODULE}}/internal/service/resource"
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/pagination"
+	"{{MODULE}}/internal/shared/response"
+)
+
+type Handler struct {
+	service *service.Service
+	limits  pagination.Limits
+	writer  *response.Writer
+}
+
+func NewHandler(s *service.Service, limits pagination.Limits, w *response.Writer) *Handler {
+	return &Handler{service: s, limits: limits, writer: w}
+}
+
+// List godoc
+// @Summary List the projection
+// @Param page query int false "Page number"
+// @Param page_size query int false "Page size"
+// @Param min_count query int false "Minimum count"
+// @Success 200 {object} response.Response[response.PageData[dto.Row]]
+// @Failure 400 {object} response.Response[any] "40001"
+// @Failure 500 {object} response.Response[any] "50000"
+// @Router /{{RESOURCE_PATH}} [get]
+func (h *Handler) List(c *gin.Context) {
+	q := c.Request.URL.Query()
+	for key := range q {
+		switch key {
+		case "page", "page_size", "min_count":
+		default:
+			h.writer.Write(c, errcode.Validation, nil)
+			return
+		}
+	}
+	page, err := h.limits.Parse(q)
+	if err != nil {
+		h.writer.Write(c, errcode.Validation, nil)
+		return
+	}
+	filter := dto.Filter{Page: page}
+	if values, ok := q["min_count"]; ok {
+		n, parseErr := strconv.ParseInt(q.Get("min_count"), 10, 64)
+		if len(values) != 1 || parseErr != nil {
+			h.writer.Write(c, errcode.Validation, nil, response.Field{Name: "min_count", Rule: "invalid"})
+			return
+		}
+		filter.MinCount = &n
+	}
+	rows, total, err := h.service.List(c.Request.Context(), filter)
+	if errors.Is(err, pagination.ErrInvalid) {
+		h.writer.Write(c, errcode.Validation, nil)
+		return
+	}
+	if errors.Is(err, service.ErrInvalidCount) {
+		h.writer.Write(c, errcode.Validation, nil, response.Field{Name: "min_count", Rule: "invalid"})
+		return
+	}
+	if err != nil {
+		zerolog.Ctx(c.Request.Context()).Error().Msg("list failed")
+		h.writer.Write(c, errcode.Internal, nil)
+		return
+	}
+	h.writer.Write(c, errcode.OK, response.NewPage(rows, page.Number, page.Size, total))
+}

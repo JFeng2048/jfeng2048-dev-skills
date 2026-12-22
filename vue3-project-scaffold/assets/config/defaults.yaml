@@ -9,6 +9,9 @@ workflow: prototype_first
 data_source:
   default: real
   prototype_command: pnpm dev:mock
+  prototype_build: pnpm build:mock
+  prototype_output: dist-mock
+  production_output: dist
   temporary_directory: mock
   fallback: false
 style_root: src/assets/style

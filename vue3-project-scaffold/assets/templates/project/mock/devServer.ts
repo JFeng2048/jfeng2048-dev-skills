@@ -1,50 +1,39 @@
-import { setTimeout as delay } from 'node:timers/promises'
+import { Readable } from 'node:stream'
 import type { Plugin } from 'vite'
-import { routes } from './routes.ts'
+import { dispatch } from './dispatch.ts'
 import type { Scenario } from './types.ts'
 
-const apiPath = '^/api(?:/|\\?|$)'
-
-function readScenario(value = 'success'): Scenario {
-  if (value === 'success' || value === 'slow' || value === 'error' || value === 'empty')
-    return value
-  throw new Error('Unknown MOCK_SCENARIO')
-}
-
-export function mockApi(value?: string): Plugin {
-  const scenario = readScenario(value)
-  const isApi = new RegExp(apiPath)
+export function mockApi(scenario: Scenario): Plugin {
   return {
     name: 'local-api',
     apply: 'serve',
     configureServer(vite) {
       vite.middlewares.use(async (req, res, next) => {
         const raw = req.url ?? '/'
-        if (!isApi.test(raw)) return next()
-        const [path, query] = raw.split(/\?(.*)/s)
-        const key = `${req.method} ${path}`
-        res.setHeader('Content-Type', 'application/json; charset=utf-8')
-        res.setHeader('Cache-Control', 'no-store')
-        res.setHeader('X-Data-Source', 'mock')
-        const handler = routes.get(key)
-        if (!handler) {
-          res.statusCode = 404
-          res.end(JSON.stringify({ message: 'No mock registered for ' + key }))
-          return
-        }
+        if (!/^\/api(?:\/|\?|$)/.test(raw)) return next()
+        const controller = new AbortController()
+        res.once('close', () => controller.abort())
         try {
-          if (scenario === 'slow') await delay(1500)
+          const headers = new Headers()
+          for (let i = 0; i < req.rawHeaders.length; i += 2) {
+            headers.append(req.rawHeaders[i]!, req.rawHeaders[i + 1]!)
+          }
+          const init: RequestInit & { duplex?: 'half' } = {
+            method: req.method,
+            headers,
+            signal: controller.signal,
+          }
+          if (req.method !== 'GET' && req.method !== 'HEAD') {
+            init.body = Readable.toWeb(req) as ReadableStream<Uint8Array>
+            init.duplex = 'half'
+          }
+          const response = await dispatch(new Request('http://localhost' + raw, init), scenario)
           if (res.destroyed) return
-          const result = await handler({
-            request: req,
-            query: new URLSearchParams(query),
-            scenario,
-          })
-          res.statusCode = result.status
-          res.end(JSON.stringify(result.body))
-        } catch {
-          res.statusCode = 500
-          res.end(JSON.stringify({ message: 'Mock handler failed' }))
+          res.statusCode = response.status
+          response.headers.forEach((value, key) => res.setHeader(key, value))
+          res.end(await response.text())
+        } catch (error) {
+          if (!res.destroyed) next(error)
         }
       })
     },

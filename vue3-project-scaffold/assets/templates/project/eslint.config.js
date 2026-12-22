@@ -30,10 +30,12 @@ const externalStyles = {
 const lines = (max) => ['warn', { max, skipBlankLines: true, skipComments: true }]
 const fixtureImports = {
   group: ['**/mock', '**/mock/**', '**/tests/testdata/**'],
-  message: '业务代码只调用 API。原型数据由独立开发服务器提供，测试数据由测试加载。',
+  message: '业务代码只调用 API。原型数据由独立 Mock 入口提供，测试数据由测试加载。',
 }
 export default [
-  { ignores: ['dist/**', 'coverage/**', 'playwright-report/**', 'test-results/**'] },
+  {
+    ignores: ['dist/**', 'dist-mock/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
+  },
   ...ts.configs.recommended,
   ...vue.configs['flat/recommended'],
   {

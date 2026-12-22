@@ -1,4 +1,4 @@
 interface:
   display_name: "Vue 3 项目搭建与组件化开发"
-  short_description: "先搭 Vue 3 页面，无后端时独立演示 Mock，接入真实接口后移除模拟数据"
+  short_description: "先搭 Vue 3 页面，无后端时可发布静态 Mock 原型，接入真实接口后移除模拟数据"
   default_prompt: "使用 $vue3-project-scaffold 搭建 Vue 3 项目，先拆分页面和组件，集中样式并生成 AGENTS.md，后端未就绪时用独立 Mock 演示。"

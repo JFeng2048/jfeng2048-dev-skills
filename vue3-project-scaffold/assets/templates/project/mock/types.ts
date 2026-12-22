@@ -1,8 +1,8 @@
-import type { IncomingMessage } from 'node:http'
-
 export type Scenario = 'success' | 'empty' | 'error' | 'slow'
+
+type Result = { status: number; body?: unknown }
 export type MockHandler = (input: {
-  request: IncomingMessage
+  request: Request
   query: URLSearchParams
   scenario: Scenario
-}) => { status: number; body: unknown } | Promise<{ status: number; body: unknown }>
+}) => Result | Promise<Result>

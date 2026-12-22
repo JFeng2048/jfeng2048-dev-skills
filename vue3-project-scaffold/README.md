@@ -24,7 +24,12 @@ $vue3-project-scaffold 在 ./site 创建一个独立装帧工作室的双语官�
 
 ### 先做原型，再接后端
 
-**默认 `pnpm dev` 走真实接口。只有 `pnpm dev:mock` 启动临时模拟服务。** 每次只用一个数据源，切换时停止当前进程再启动另一个命令。页面不需要改代码，真实接口失败时会显示错误。
+**默认开发和构建都走真实接口。** 需要展示原型时，显式使用带 `:mock` 的命令。两种版本各用一个数据源，真实接口失败时会显示错误。
+
+| 用途 | 开发 | 打包 | 本地预览 | 发布目录 |
+| --- | --- | --- | --- | --- |
+| 正式站点 | `pnpm dev` | `pnpm build` | `pnpm preview` | `dist/` |
+| 无后端原型 | `pnpm dev:mock` | `pnpm build:mock` | `pnpm preview:mock` | `dist-mock/` |
 
 可以分三次提出需求，前一步的产物保留在项目里。
 
@@ -42,6 +47,19 @@ MOCK_SCENARIO=empty
 
 可选值为 `success`、`empty`、`slow`、`error`。未注册接口返回 404，模拟服务不向后端转发。测试使用独立的 `tests/testdata/`，应用运行时不读取它。
 
+### 发布无需后端的静态原型
+
+在生成的 Vue 项目根目录运行以下命令。
+
+```bash
+pnpm build:mock
+pnpm preview:mock
+```
+
+把 **`dist-mock/` 里的全部文件** 上传到静态托管目录，通过 HTTP(S) 访问即可。原型包使用相对路径和 Hash 路由，支持子目录部署。服务器只需要提供静态文件，无需运行 Node.js 或后端 API。直接双击 HTML 文件可能受浏览器模块加载限制。
+
+开发服务器和静态包共用一套路由与数据。打包后由浏览器处理请求，内存中的编辑刷新后重置。修改 `MOCK_SCENARIO` 或示例数据后需要重新打包。**包内数据对访问者可见**，只使用虚构或脱敏资料。发布前可运行 `pnpm test:mock` 自动重建并验证桌面与手机交互，已有 Chrome 时可使用 `PW_CHANNEL=chrome pnpm test:mock`。
+
 ### 对接后台
 
 ```text
@@ -52,7 +70,7 @@ $vue3-project-scaffold 读取 docs/swagger.json，在现有 Vue 项目新增员�
 
 后端响应结构以实际契约为准。支持按 [接口约定](references/integration.md) 适配 Go 五位业务码或 FastAPI 响应。默认使用同源 `/api`。跨域联调时在目标项目的 `.env.local` 配置真实前缀，例如 `VITE_API_BASE_URL=http://localhost:8080/api`，确认后端允许该来源，再执行 `pnpm dev`。
 
-真实接口已具备的项目直接省去 Mock。原型完成联调后移除对应处理器和数据，最后一个接口接通时移除 `mock/`、`dev:mock` 命令及临时环境配置。重新运行检查即可。正式构建不加载模拟服务。
+真实接口已具备的项目直接省去 Mock。原型完成联调后移除对应处理器和数据，最后一个接口接通时移除 `mock/`、所有以 `:mock` 结尾的命令及临时环境配置。重新运行检查即可。正式构建不加载模拟服务。
 
 ### 重构已有页面
 
@@ -73,7 +91,7 @@ $vue3-project-scaffold 拆分 src/views/order/OrderView.vue。
 | `src/components/` | 不依赖具体业务的公共组件 |
 | `src/assets/style/` | 统一存放自有样式、设计变量、主题和第三方样式覆盖 |
 | `src/http/`、`src/api/` | 统一 HTTP 客户端与业务接口，隔离后端数据格式 |
-| `mock/` | 后端未就绪时临时提供 HTTP 响应，验收后可整体移除 |
+| `mock/` | 为本地演示和静态原型共用模拟响应，联调后可整体移除 |
 | `tests/` | 单元、组件、浏览器测试和 JSON 用例数据 |
 
 查看 [HomeView](assets/templates/project/src/views/home/HomeView.vue)、[通用选项组件](assets/templates/project/src/components/base/ChoiceGroup.vue) 和 [封面逻辑](assets/templates/project/src/views/home/composables/useCover.ts) 可以看到三层分工。新增页面时先查已有能力，再确定每个组件的复用范围。无需给简单页面预建空目录。

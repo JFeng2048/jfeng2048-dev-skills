@@ -1,0 +1,9 @@
+# Local metadata and generated caches
+.DS_Store
+__pycache__/
+*.py[cod]
+.gradle/
+node_modules/
+
+# Reproducible example from the iOS prototype
+/prototype-to-ios-native-app(AwesomeSwift)/resources/demo_output/

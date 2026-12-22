@@ -359,6 +359,5 @@ prototype-to-ios-native-app/
     │   ├── preview_plan.py          # 预览生成计划
     │   ├── render_template.py       # 按 context 渲染骨架
     │   └── validate_project.py      # 22 项静态校验
-    ├── demo_input/index.html
-    └── demo_output/skill-swap-ios/  # 示例产物（已通过校验）
+    └── demo_input/index.html    # 示例输入，可按需生成示例工程
 ```

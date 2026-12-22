@@ -48,8 +48,7 @@ prototype-to-ios-native-app/
     │   ├── preview_plan.py            # 预览生成计划
     │   ├── render_template.py         # 按 context 渲染骨架
     │   └── validate_project.py        # 22 项静态校验
-    ├── demo_input/index.html
-    └── demo_output/skill-swap-ios/    # 示例产物（已通过校验）
+    └── demo_input/index.html    # 示例输入，可按需生成示例工程
 ```
 
 ## 4. 模板里的四个页面范本
@@ -169,7 +168,7 @@ USE_MOCK = YES
 | JSON（配置 + Asset colorset）解析 | 通过 |
 | `xcodegen generate` + Xcode 编译 | **未执行**（Windows 环境，无 Xcode） |
 
-复现验证命令：
+示例工程可从输入和模板完整重建。进入本技能目录后执行以下命令，输出保存在本地的 `resources/demo_output/skill-swap-ios/`。
 
 ```bash
 python resources/tools/parse_prototype.py resources/demo_input/index.html \
@@ -177,7 +176,7 @@ python resources/tools/parse_prototype.py resources/demo_input/index.html \
   --title "技能互换" --out /tmp/ios_proto_context.json
 
 python resources/tools/render_template.py /tmp/ios_proto_context.json \
-  resources/demo_output/skill-swap-ios --force
+  resources/demo_output/skill-swap-ios
 
 python resources/tools/validate_project.py resources/demo_output/skill-swap-ios
 ```

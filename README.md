@@ -1,0 +1,95 @@
+# jfeng2048-dev-skills
+
+一组可按需安装的开发技能，覆盖数据库设计、Go 和 FastAPI 后端、原生移动应用、Wails 桌面应用与界面设计。
+
+## 快速安装
+
+准备好 Git 和带有 `npx` 的 Node.js，在目标项目目录执行命令。只需要一个技能时，**直接指定仓库中的技能目录**，可以跳过 `huashu-design` 的图片、音频和其他素材。
+
+以下命令给当前项目的 Codex 安装 Go API 技能。
+
+```bash
+npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold -a codex
+```
+
+加上 `-g` 可以安装到用户级。省略 `-a codex` 可以在安装时选择其他客户端。下面的命令使用 [skills CLI](https://github.com/vercel-labs/skills)，已用 `1.12.1` 验证。
+
+## 技能目录
+
+| 技能 | 适合的任务 |
+| --- | --- |
+| [database-schema-designer](database-schema-designer/SKILL.md) | 从业务需求设计表、索引和约束，生成建表 SQL 与数据库设计文档 |
+| [sql-to-gin-restfulapi-scaffold](sql-to-gin-restfulapi-scaffold/SKILL.md) | 从 MySQL 或 PostgreSQL 生成 Go API，支持跨表查询、软删除、JWT、多语言响应和 Swagger |
+| [sql-to-fastapi-restfulapi-scaffold](sql-to-fastapi-restfulapi-scaffold/SKILL.md) | 从建表 SQL 生成 FastAPI 项目，按表结构变更同步接口、测试与文档 |
+| [prototype-to-android-native-app](prototype-to-android-native-app%28Fragmject%29/SKILL.md) | 从 HTML、设计稿或 PRD 生成 Kotlin 和 Jetpack Compose 多模块工程 |
+| [prototype-to-ios-native-app](prototype-to-ios-native-app%28AwesomeSwift%29/SKILL.md) | 从原型生成 SwiftUI 工程，包含路由、网络层与模拟数据 |
+| [wails-app-dev](wails-app-dev/SKILL.md) | 开发、打包和排查 Wails 桌面应用，处理窗口、安装器与多语言问题 |
+| [frontend-design](frontend-design/SKILL.md) | 设计或调整网页界面的布局、字体、配色和视觉风格 |
+| [huashu-design](https://github.com/alchaincyf/huashu-design/tree/v3.5.0) | 制作交互原型、幻灯片、动画和信息图，由上游子模块提供 |
+
+### 按目录安装
+
+每行独立执行。Android 和 iOS 的目录名带括号，使用引号保留完整路径。调用技能时使用上表中的技能名。
+
+```bash
+npx skills add YunXian-Ma/jfeng2048-dev-skills/database-schema-designer
+npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold
+npx skills add YunXian-Ma/jfeng2048-dev-skills/sql-to-fastapi-restfulapi-scaffold
+npx skills add "YunXian-Ma/jfeng2048-dev-skills/prototype-to-android-native-app(Fragmject)"
+npx skills add "YunXian-Ma/jfeng2048-dev-skills/prototype-to-ios-native-app(AwesomeSwift)"
+npx skills add YunXian-Ma/jfeng2048-dev-skills/wails-app-dev
+npx skills add YunXian-Ma/jfeng2048-dev-skills/frontend-design
+```
+
+### 从本仓库安装花叔设计
+
+```bash
+npx skills add YunXian-Ma/jfeng2048-dev-skills --skill huashu-design
+```
+
+根目录的 `huashu-design/` 与其他技能并列。主仓库记录[上游地址](.gitmodules)和固定提交 [9371131](https://github.com/alchaincyf/huashu-design/commit/937113133ae446a69ea19d4ceed6cbd2ed3c7735)（`v3.5.0`）。安装时需要能访问上游仓库。上游发布新版本后，本仓库仍使用固定提交，直到维护者更新指针。
+
+使用 `skills@1.12.1` 时，安装目录中可能附带指向临时目录的 `.git` 文件。技能内容可以正常读取。如果需要修改花叔设计的源码，请使用下方的子模块工作区进行 Git 操作。
+
+### 浏览全部技能
+
+```bash
+npx skills add YunXian-Ma/jfeng2048-dev-skills --list
+```
+
+扫描仓库根目录时，CLI 会初始化同级子模块。即使使用 `--list` 或 `--skill` 筛选，也可能下载设计素材。网络较慢时优先用上面的目录命令。
+
+## 使用示例
+
+安装后，在 Codex 中可以先生成数据库设计，再用生成的文件创建后端。
+
+```text
+$database-schema-designer 为部门与员工管理系统设计 PostgreSQL 表。
+员工必须属于有效部门，采用软删除，部门下有在职员工时禁止删除。
+输出 schema.sql 和 database-design.md。
+```
+
+```text
+$sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 database-design.md，
+生成 Go API。员工列表支持按部门名称和状态分页筛选，
+并为部门删除限制补齐测试和 Swagger 文档。
+```
+
+## 本地开发
+
+只需要主仓库时使用浅克隆，避免下载历史版本中的大文件。
+
+```bash
+git clone --depth 1 https://github.com/YunXian-Ma/jfeng2048-dev-skills.git
+cd jfeng2048-dev-skills
+npx skills add ./sql-to-gin-restfulapi-scaffold
+```
+
+普通克隆后，`huashu-design/` 可能为空。需要在本地使用时，再取回固定版本。
+
+```bash
+git submodule update --init --depth 1 -- huashu-design
+npx skills add ./huashu-design
+```
+
+GitHub 源码 ZIP 不包含子模块内容。iOS 示例工程可根据[示例生成步骤](prototype-to-ios-native-app%28AwesomeSwift%29/README.md)从模板重建。贡献变更时请保留各技能的来源与许可说明，避免提交生成工程、构建缓存或本地凭证。

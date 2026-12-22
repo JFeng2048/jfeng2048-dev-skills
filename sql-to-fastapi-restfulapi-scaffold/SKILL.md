@@ -57,7 +57,6 @@ resources/
 │   │   ├── start.py        # 应用入口
 │   │   ├── .env.example
 │   │   ├── .env.docker     # Docker Compose 环境覆盖
-│   │   ├── .gitkeep
 │   │   ├── pyproject.toml  # uv / PEP 621 主依赖清单
 │   │   ├── .python-version # uv Python 版本（占位符，生成时取最新稳定版）
 │   │   ├── .gitignore      # 目标项目 Git 忽略规则

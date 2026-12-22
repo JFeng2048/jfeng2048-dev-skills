@@ -1,0 +1,74 @@
+package resource
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+
+	dto "{{MODULE}}/internal/dto/resource"
+	"{{MODULE}}/internal/repository/dbgen"
+)
+
+func nullable(s *string) sql.NullString {
+	if s == nil {
+		return sql.NullString{}
+	}
+	return sql.NullString{String: *s, Valid: true}
+}
+
+func project(id int64, label string, note sql.NullString) dto.Row {
+	row := dto.Row{ID: id, Label: label}
+	if note.Valid {
+		row.Note = &note.String
+	}
+	return row
+}
+
+func (r *Repository) Get(ctx context.Context, id int64) (dto.Row, error) {
+	row, err := r.q.Get{{Resource}}(ctx, id)
+	if err != nil {
+		return dto.Row{}, err
+	}
+	return project(row.ID, row.Label, row.Note), nil
+}
+
+// The service binds this repository to one transaction for write and readback.
+func (r *Repository) Create(ctx context.Context, in dto.Create) (dto.Row, error) {
+	id, err := r.q.Create{{Resource}}(ctx, dbgen.Create{{Resource}}Params{
+		Label: in.Label, Note: nullable(in.Note),
+	})
+	if err != nil {
+		return dto.Row{}, err
+	}
+	return r.Get(ctx, id)
+}
+
+func (r *Repository) Update(ctx context.Context, id int64, in dto.Update) (dto.Row, error) {
+	if in.Label.Null || (!in.Label.Present && !in.Note.Present) {
+		return dto.Row{}, errors.New("invalid patch")
+	}
+	params := dbgen.Update{{Resource}}Params{
+		ID:    id,
+		Label: sql.NullString{String: in.Label.Value, Valid: in.Label.Present},
+	}
+	if in.Note.Present {
+		params.SetNote = 1
+		params.Note = sql.NullString{String: in.Note.Value, Valid: !in.Note.Null}
+	}
+	if _, err := r.q.Update{{Resource}}(ctx, params); err != nil {
+		return dto.Row{}, err
+	}
+	// An unchanged MySQL row can report zero affected rows.
+	return r.Get(ctx, id)
+}
+
+func (r *Repository) Delete(ctx context.Context, id int64) error {
+	n, err := r.q.Delete{{Resource}}(ctx, id)
+	if err != nil {
+		return err
+	}
+	if n == 0 {
+		return sql.ErrNoRows
+	}
+	return nil
+}

@@ -32,7 +32,9 @@ internal/repository/<业务>/
     <业务>_repository_test.go
     testdata/
 internal/dto/<业务>/                            请求、响应、过滤条件、结果类型、转换
-internal/model/                                按实际表结构映射的持久化实体
+sqlc.yaml                                      sqlc 模式的 schema、queries 和输出包
+internal/repository/dbgen/                     sqlc 自动生成的持久化结构和查询
+internal/model/                                GORM 模式的持久化实体
 internal/infra/                                database、logger、cache、storage、httpclient 等
 internal/shared/                               errcode、response、pagination、auth、patch 等
 configs/                                       非敏感环境配置
@@ -61,7 +63,7 @@ docs/                                          架构、开发约定、接口和
 
 ## 依赖和代码边界
 
-- Handler 绑定校验输入，将可信身份和 request.Context() 传给 Service，转换 HTTP 响应。不能调用仓储或数据库。路由只注册 Handler。Service 不接收 gin.Context 或 http.Request，不拼 SQL 或传递 `*gorm.DB`。
+- Handler 绑定校验输入，将可信身份和 request.Context() 传给 Service，转换 HTTP 响应。不能调用仓储或数据库。路由只注册 Handler。Service 不接收 gin.Context 或 http.Request，不拼 SQL 或传递数据库句柄、dbgen 类型。
 - Service 在自己的 `<业务>_repository.go` 中仅声明需要的方法，通过这些接口使用不同业务的仓储，由 app 注入具体实现。用现有方法实现跨包小接口。若只需要查存在性，就不要依赖完整 CRUD。多仓储协作、复杂校验和跨业务流程仍放 Service，确有独立业务时增加同级业务包。禁止引入循环依赖。
 - Repository 负责实体或聚合的读取与持久化、列表、统计、投影与原生 SQL。接口由 Go 隐式满足，仓储不导入 Service、Handler 或 Gin，不决定业务流程。读取结果与过滤条件用同一个 dto 子包的具名类型。DTO 不反向导入 Handler、Service、Repository。不直接把持久化 Model 返回给客户端。
 - infra 只提供技术能力，数据库选择、池、通用事务执行、技术错误识别留在 infra/database。该包不包含表名、业务仓储、权限或业务码。技术错误结合操作语义在业务侧分类，HTTP 边界映射成响应。现有模块间的通用能力留在 shared，只有语义一致、共享演进且有明确职责时才提取。不要生成 utils、helper、common、base、global 等杂项包，不通过 shared 搬运循环依赖。业务错误和枚举留在业务包。
@@ -71,7 +73,7 @@ docs/                                          架构、开发约定、接口和
 
 单条写可依赖数据库原子性。同一聚合的主表和明细可由一个仓储方法一起保存，独立调用需保证原子性。业务上相互独立的记录不能因存在外键被任意级联修改。
 
-多仓储写入由 Service 确定整次操作的边界。技术执行使用 [通用事务模板](../assets/templates/internal/infra/database/transaction.go.tmpl)。在 Service 包声明仅含所需接口的 Stores 和回调类型，app 用同一事务句柄构造它们，示意如下。
+多仓储写入由 Service 确定整次操作的边界。技术执行选择 [sqlc 事务模板](../assets/data/sqlc/internal/infra/database/transaction.go.tmpl) 或 [GORM 事务模板](../assets/data/gorm/internal/infra/database/transaction.go.tmpl)。在 Service 包声明仅含所需接口的 Stores 和回调类型，app 用同一事务句柄构造它们，示意如下。
 
 ```go
 // service 包
@@ -81,8 +83,8 @@ type Stores struct {
 }
 type Within func(context.Context, func(Stores) error) error
 
-// app 装配
-within := database.Within(db, func(tx *gorm.DB) svc.Stores {
+// app 装配，GORM 项目将回调参数改为 *gorm.DB
+within := database.Within(db, func(tx *sql.Tx) svc.Stores {
     return svc.Stores{
         Primary: primaryrepo.NewRepository(tx),
         Related: relatedrepo.NewRepository(tx),

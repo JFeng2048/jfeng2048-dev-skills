@@ -2,8 +2,8 @@
 
 ## 启动与部署
 
-- 默认 Go Modules、Gin（可选 net/http）、GORM、Viper、Zap、validator、golang-jwt/jwt。按目标 Go 工具链选择兼容版本并锁进 go.mod、go.sum。已有实现按约定适配。新项目提供配置结构、可用的开发默认值、示例环境变量、README 和忽略本地秘密的 .gitignore。配置优先级为环境变量、环境文件、基础配置、默认值。用显式键绑定和启动校验防止遗漏环境变量。DSN、签名密钥等通过环境或密钥服务获取。
-- 技术初始化放 internal/infra 下，以 database、logger、cache 等分包。GORM 方言和底层驱动直接使用现有依赖，不自行实现驱动。单引擎项目裁掉未用驱动和配置分支，双引擎共用同一套 Repository。只在方言、错误分类或性能确有差异时局部适配。按 [连接池模板](../assets/templates/internal/infra/database/database.go.tmpl) 选择驱动，配置 DSN 的连接超时以及 Ping 超时，双引擎项目按配置分支且拒绝未知值。配置连接池、时区、超时、慢查询脱敏。启动时限时 PingContext，失败退出。只在已授权的隔离库执行测试建表。应用启动不自动改表。不引入业务未使用的 Redis、消息队列等外部依赖。
+- 新项目默认 Go 1.27、Go Modules、net/http（可选 Gin）、sqlc（可选 GORM）、Viper、Zap、validator、golang-jwt/jwt。按目标 Go 工具链选择兼容版本并锁进 go.mod、go.sum。已有实现按约定适配。新项目提供配置结构、可用的开发默认值、示例环境变量、README 和忽略本地秘密的 .gitignore。配置优先级为环境变量、环境文件、基础配置、默认值。用显式键绑定和启动校验防止遗漏环境变量。DSN、签名密钥等通过环境或密钥服务获取。
+- 技术初始化放 internal/infra 下，以 database、logger、cache 等分包。按 [sqlc 规则](sqlc.md) 或 [GORM 连接池模板](../assets/data/gorm/internal/infra/database/database.go.tmpl) 选择现有驱动，不自行实现驱动。单引擎项目裁掉未用驱动和配置分支，双引擎共用同一套 Service 接口。只在方言、错误分类或性能确有差异时局部适配。配置 DSN 的连接超时以及 Ping 超时，双引擎项目按配置分支且拒绝未知值。配置连接池、时区、超时、慢查询脱敏。启动时限时 PingContext，失败退出。只在已授权的隔离库执行测试建表。应用启动不自动改表。不引入业务未使用的 Redis、消息队列等外部依赖。
 - 将地址、超时、请求体上限、可信代理、跨域来源、分页和语言注入组件。配置 http.Server 的读取、写入及空闲超时，将请求取消传给 DB。区分存活与就绪检查，后者限时检查必要依赖。收到退出信号后先停止接收流量，再限时 Shutdown，关闭连接池、刷新日志。
 - 默认提供多阶段 Dockerfile 和能启动所选数据库的 Compose、健康检查与初始化说明。双引擎用不同 profile 或单独文件，使用显式测试库与临时卷。已有部署文件只改所需部分。禁止写入真实密钥和固定管理员密码。
 

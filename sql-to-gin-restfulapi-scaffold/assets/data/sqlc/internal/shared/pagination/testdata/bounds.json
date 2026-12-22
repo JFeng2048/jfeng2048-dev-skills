@@ -1,0 +1,7 @@
+[
+  {"name":"first","size":20,"offset":0},
+  {"name":"last","size":1,"offset":2147483647},
+  {"name":"overflow","size":1,"offset":2147483648,"invalid":true},
+  {"name":"negative","size":1,"offset":-1,"invalid":true},
+  {"name":"empty size","size":0,"invalid":true}
+]

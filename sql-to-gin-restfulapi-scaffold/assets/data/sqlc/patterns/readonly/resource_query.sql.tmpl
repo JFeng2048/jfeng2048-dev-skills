@@ -1,0 +1,9 @@
+-- name: Count{{Resource}} :one
+SELECT COUNT(*) FROM {{SOURCE}} AS projected
+WHERE projected.item_count >= sqlc.arg(min_count);
+
+-- name: List{{Resource}} :many
+SELECT projected.group_key, projected.item_count FROM {{SOURCE}} AS projected
+WHERE projected.item_count >= sqlc.arg(min_count)
+ORDER BY projected.item_count DESC, projected.group_key ASC
+{{PAGINATION}};

@@ -1,0 +1,46 @@
+package database
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"time"
+
+	_ "github.com/go-sql-driver/mysql"
+	_ "github.com/jackc/pgx/v5/stdlib"
+)
+
+type Config struct {
+	Dialect, DSN          string
+	MaxOpen, MaxIdle      int
+	Lifetime, PingTimeout time.Duration
+}
+
+func Open(ctx context.Context, cfg Config) (*sql.DB, error) {
+	if cfg.MaxOpen < 1 || cfg.MaxIdle < 0 || cfg.MaxIdle > cfg.MaxOpen || cfg.PingTimeout <= 0 || cfg.Lifetime <= 0 || cfg.DSN == "" {
+		return nil, errors.New("invalid database configuration")
+	}
+	var driver string
+	switch cfg.Dialect {
+	case "mysql":
+		driver = "mysql"
+	case "postgres", "postgresql":
+		driver = "pgx"
+	default:
+		return nil, errors.New("unknown database dialect")
+	}
+	pool, err := sql.Open(driver, cfg.DSN)
+	if err != nil {
+		return nil, err
+	}
+	pool.SetMaxOpenConns(cfg.MaxOpen)
+	pool.SetMaxIdleConns(cfg.MaxIdle)
+	pool.SetConnMaxLifetime(cfg.Lifetime)
+	ctx, cancel := context.WithTimeout(ctx, cfg.PingTimeout)
+	defer cancel()
+	if err := pool.PingContext(ctx); err != nil {
+		pool.Close()
+		return nil, err
+	}
+	return pool, nil
+}

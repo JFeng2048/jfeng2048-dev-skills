@@ -56,6 +56,10 @@ func (h *Handler) List(c *gin.Context) {
 		filter.MinCount = &n
 	}
 	rows, total, err := h.service.List(c.Request.Context(), filter)
+	if errors.Is(err, pagination.ErrInvalid) {
+		h.writer.Write(c, errcode.Validation, nil)
+		return
+	}
 	if errors.Is(err, service.ErrInvalidCount) {
 		h.writer.Write(c, errcode.Validation, nil, response.Field{Name: "min_count", Rule: "invalid"})
 		return

@@ -1,0 +1,6 @@
+[
+  {"name":"preserve omitted note","patch":{"label":"updated"},"label":"updated","note":"initial"},
+  {"name":"clear note","patch":{"note":null},"label":"original","note":null},
+  {"name":"empty string","patch":{"note":""},"label":"original","note":""},
+  {"name":"unchanged","patch":{"label":"original"},"label":"original","note":"initial"}
+]

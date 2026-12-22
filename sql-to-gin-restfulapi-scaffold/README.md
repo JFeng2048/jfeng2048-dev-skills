@@ -6,13 +6,20 @@
 
 新建服务时，开发者往往要重复初始化 Go Module、组织目录、配置数据库连接、注册路由、编写 CRUD 和测试。这个 Skill 把这些工作整理成统一的工程约定和可复用模板。AI Agent 根据实际表结构补齐代码，再通过编译、测试和接口请求验证结果。
 
-HTTP 层默认使用 Gin，也可以选择标准库 `net/http`。两种项目共用 GORM、业务分层和数据库约定，支持 MySQL 与 PostgreSQL。可以直接提供建表语句、视图定义或只读查询，无需先运行其他 Skill。
+新项目默认使用 **Go 1.27、标准库 net/http 和 sqlc**。HTTP 和数据访问可以分别指定，四种组合都支持 MySQL 与 PostgreSQL。已有项目沿用原技术栈，安装名保留 `sql-to-gin-restfulapi-scaffold`。
+
+| HTTP | sqlc | GORM |
+| --- | --- | --- |
+| `nethttp` | 默认，ServeMux + 生成的类型化 SQL | ServeMux + GORM |
+| `gin` | Gin + 生成的类型化 SQL | 兼容原 Gin + GORM 项目 |
+
+可以直接提供建表语句、视图定义或只读查询，无需先运行其他 Skill。
 
 [项目结构](#2-项目结构) · [架构设计](#3-架构设计与设计理念) · [Router 约定](#router-目录与扩展约定) · [安装与调用](#安装与调用) · [配置说明](#6-配置说明) · [职责边界](#7-职责边界与限制)
 
 ## 2. 项目结构
 
-下面以 Gin 项目为例展示目录。换用 `net/http` 时，Router 的路径与职责相同。输入为 PostgreSQL 的 `item` 表和 `category_totals` 视图。`item` 支持 CRUD、按分类筛选和软删除。`overview` 从视图读取各分类的记录数，只开放 GET。两者复用同一个数据库连接池。
+下面以默认的 net/http + sqlc 项目为例展示目录。换用 Gin 时，Router 的路径与职责相同。输入为 PostgreSQL 的 `item` 表和 `category_totals` 视图。`item` 支持 CRUD、按分类筛选和软删除。`overview` 从视图读取各分类的记录数，只开放 GET。两者复用同一个数据库连接池。
 
 ### 2.1 生成后的完整目录树
 
@@ -27,6 +34,7 @@ catalog/
 ├── AGENTS.md                                # 后续开发应遵循的分层、目录和测试规则
 ├── README.md                                # 应用自身的配置、启动和检查命令
 ├── go.mod                                   # Go Module 路径、Go 版本和依赖
+├── sqlc.yaml                                # schema、业务 SQL 目录和 Go 输出配置
 ├── go.sum                                   # 依赖校验记录
 ├── .gitignore                               # 排除本地环境变量、二进制和测试产物
 ├── .env.example                             # 声明所需环境变量，不写入真实凭据
@@ -95,17 +103,25 @@ catalog/
 │   │       └── testdata/                    # 报表业务用例
 │   │           └── list.json                # 未传、零值、正数和负数阈值
 │   ├── repository/                          # 数据访问和持久化实现
+│   │   ├── dbgen/                           # sqlc 生成，禁止手改
+│   │   │   ├── db.go                        # DBTX、Queries、New 和 WithTx
+│   │   │   ├── models.go                    # 用到的表和视图类型
+│   │   │   ├── item.sql.go                  # item.sql 的参数、结果和查询方法
+│   │   │   └── overview_query.sql.go        # [按需] 概览视图的查询方法
 │   │   ├── item/                            # 实体读写
+│   │   │   ├── sql/
+│   │   │   │   └── item.sql                 # 具名 CRUD、按分类计数与分页
 │   │   │   ├── item_repository.go           # 实现创建、按键读取、修改和软删除
 │   │   │   ├── item_query.go                # [按需] 将过滤、计数和分页查询拆到同包
 │   │   │   ├── item_repository_test.go      # 使用隔离数据库验证数据访问
 │   │   │   └── testdata/                    # Repository 层用例
-│   │   │       └── list.json                # 待写入和查询的测试记录
+│   │   │       ├── write.json               # 写入、回读、软删除和事务回滚
+│   │   │       └── list.json                # 分类、排序和分页
 │   │   └── overview/                        # [按需] 视图查询
 │   │       ├── overview_repository.go       # 持有数据库句柄，创建仓储实例
 │   │       ├── overview_query.go            # 对同一组过滤条件分别执行计数和分页
-│   │       ├── sql/                         # [按需] 随程序嵌入的静态 SQL
-│   │       │   └── source.sql               # 读取 category_totals 的结果列
+│   │       ├── sql/                         # [按需] 由 sqlc 编译的只读 SQL
+│   │       │   └── overview_query.sql       # category_totals 的过滤、总数与分页
 │   │       ├── overview_repository_test.go  # 检查参数绑定及计数与分页的边界
 │   │       └── testdata/                    # 报表查询用例
 │   │           └── list.json                # 无过滤、零值和正数的绑定参数
@@ -117,11 +133,10 @@ catalog/
 │   │   └── overview/                        # [按需] 只读查询投影
 │   │       ├── overview_filter.go           # 统计过滤条件
 │   │       └── overview_response.go         # 分组键与每组记录数
-│   ├── model/                               # 数据库持久化结构
-│   │   └── item.go                          # 实际表名、主键、字段与软删除标记
 │   ├── infra/                               # Infrastructure 技术实现
 │   │   ├── database/                        # 连接与事务
-│   │   │   ├── database.go                  # 选择 GORM 驱动，初始化连接池并验证连通性
+│   │   │   ├── database.go                  # 通过 pgx 的 database/sql 驱动初始化连接池并探活
+│   │   │   ├── errors.go                    # 识别 PostgreSQL 约束错误，保留原始原因
 │   │   │   └── transaction.go               # [按需] 在同一事务句柄上构造多个仓储
 │   │   └── logger/                          # 日志基础设施
 │   │       └── logger.go                    # 创建 Zap Logger
@@ -131,7 +146,11 @@ catalog/
 │       ├── errcode/                         # 对外错误协议
 │       │   └── code.go                      # 维护五位业务码与 HTTP 状态的映射
 │       ├── pagination/                      # 分页参数
-│       │   └── page.go                      # 校验页码、每页数量和偏移量
+│       │   ├── page.go                      # 校验页码、每页数量和偏移量
+│       │   ├── bounds.go                    # [按需] 转换生成查询的 int32 分页参数
+│       │   ├── bounds_test.go               # 检查负数与溢出
+│       │   └── testdata/
+│       │       └── bounds.json              # 偏移量边界
 │       ├── patch/                           # [按需] 部分更新
 │       │   ├── field.go                     # 区分未传、显式 null 与实际值
 │       │   ├── field_test.go                # 验证三态解码
@@ -140,7 +159,6 @@ catalog/
 │       └── response/                        # 统一 JSON 响应
 │           ├── response.go                  # 响应结构、分页结果与语言选择
 │           ├── http.go                      # 标准库响应写入，探针也可复用
-│           ├── gin.go                       # 仅 Gin 项目需要的响应适配
 │           ├── response_test.go             # 验证业务码、语言和请求 ID
 │           ├── locales/                     # 嵌入应用的消息字典
 │           │   ├── zh-CN.json               # 简体中文提示
@@ -162,6 +180,9 @@ catalog/
 │   ├── swagger.json                         # 供 API 工具导入
 │   └── swagger.yaml                         # 供开发者阅读和比较
 ├── test/                                    # 跨包测试支持
+│   ├── fixtures/                             # [按需] 隔离测试库的种子数据
+│   │   └── postgresql/
+│   │       └── seed.sql                     # 创建概览测试所需的有效和已删除记录
 │   ├── integration/
 │   │   ├── router_test.go                   # 根入口、探针、Swagger 与错误响应
 │   │   ├── protected_test.go                # 全局 Middleware 和模块 JWT 作用范围
@@ -200,7 +221,9 @@ handler/v1/item/item_handler.go     绑定分类、页码和每页数量
 service/item/item_service.go       处理应用逻辑，调用本包声明的接口
     ↓
 repository/item/item_query.go      用同一过滤条件查询总数和当前页
-    └─ 结果类型在 dto/item/item_response.go 中定义
+    ↓
+repository/dbgen/item.sql.go      执行由 item/sql/item.sql 生成的参数化查询
+    └─ 仓储把结果转换为 dto/item/item_response.go 定义的对外类型
 ```
 
 结果沿调用链返回，Handler 通过 `shared/response` 输出列表、分页信息和请求 ID。
@@ -213,6 +236,17 @@ repository/item/item_query.go      用同一过滤条件查询总数和当前页
 | `configs/` | `config.dev.yaml` | 调整某个运行环境的非敏感值 |
 | `internal/infra/database/` | `database.go` | 将配置应用到驱动、连接池和连接检查 |
 | `database/schema/` | `postgresql/schema.sql` | 维护数据库对象定义 |
+
+### sqlc 与 GORM 的文件差异
+
+| 修改目标 | 默认 sqlc | 选择 GORM |
+| --- | --- | --- |
+| 数据库映射 | 从 schema 和查询生成 `repository/dbgen/`，只在 Repository 内使用 | 手写 `internal/model/<实体>.go` 和必要的列映射 |
+| 修改过滤条件 | 在业务包的 `sql/` 同步修改 count 与 list，重新生成，检查参数类型 | 在同包构造查询条件，复杂 SQL 可用 go:embed |
+| 连接与事务 | `*sql.DB` 和 `*sql.Tx` 共用 dbgen.DBTX | `*gorm.DB` 注入仓储 |
+| 新增模块 | 将新的 SQL 目录加入 sqlc.yaml，文件基名和方法名在生成包内唯一 | 直接扩展具体仓储，无需 sqlc.yaml 或 dbgen |
+
+两种方式都只生成选定方言的驱动。明确要求单项目运行时支持双引擎时，sqlc 分别生成两个包，在 Repository 内处理方言差异。切换 HTTP 框架不影响 SQL 或 Service。
 
 ### Router 目录与扩展约定
 
@@ -268,7 +302,7 @@ AI Agent 按项目需求选用 [通用模板](assets/templates/) 和 [只读查�
 <details>
 <summary>展开另一种项目布局，查看多环境配置、关联查询、数据库迁移、缓存、集成测试及部署文件</summary>
 
-这里用 `user` 和 `overview` 举例。`[选]` 表示按需启用，`[拆]` 表示从同包现有文件中拆分。下列文件不会全部默认生成。
+这里以 Gin + GORM 的 `user` 和 `overview` 举例。`[选]` 表示按需启用，`[拆]` 表示从同包现有文件中拆分。下列文件不会全部默认生成。
 
 ```text
 project/
@@ -568,7 +602,7 @@ GET /api/v1/user/42/orders?page=2&page_size=20
 | 层 | 负责 | 边界 |
 | --- | --- | --- |
 | Handler | 解析 HTTP 请求、绑定并校验输入、调用 Service、写入响应 | 不直接访问数据库 |
-| Service | 表达业务操作、协调依赖、定义仓储接口和事务边界 | 不编写 SQL，不依赖 框架请求对象或 GORM 句柄 |
+| Service | 表达业务操作、协调依赖、定义仓储接口和事务边界 | 不编写 SQL，不依赖框架请求对象、数据库句柄或 dbgen 类型 |
 | Repository | CRUD、关联读写、条件查询、统计、聚合持久化和参数化原生 SQL | 不反向依赖 Service 或 Handler |
 
 业务可在包内按职责拆文件。没有独立职责时不创建空目录、空接口、转发层或额外的 UseCase、Query 层。
@@ -579,7 +613,7 @@ GET /api/v1/user/42/orders?page=2&page_size=20
 
 DTO 参考 **FastAPI Schema** 的设计思想，独立放在 `internal/dto/<业务>/`，明确 HTTP/API 允许接收的字段、查询条件和对外返回的结构。创建、修改和响应可以分别定义类型。
 
-Model 放在 `internal/model/`，描述表名、主键、数据库列、NULL 语义和 GORM 映射。以示例中的 `item` 为例，`deleted_at` 参与持久化和软删除过滤，普通创建请求不会接收它。`overview` 返回分组统计结果，只有投影 DTO，不需要一张同名表。
+sqlc 的持久化类型由 DDL 和查询生成，放在 `internal/repository/dbgen/`，无需在 `internal/model/` 复制一份。GORM 模式才在 `internal/model/` 描述表名、主键、数据库列和 NULL 语义。以示例中的 `item` 为例，`deleted_at` 参与持久化和软删除过滤，普通创建请求不会接收它。`overview` 返回分组统计结果，对外使用投影 DTO，无需同名业务表。
 
 ### 3.3 Repository 接口与事务
 
@@ -587,7 +621,7 @@ Model 放在 `internal/model/`，描述表名、主键、数据库列、NULL 语
 
 可写实体可以根据 SQL 生成完整 CRUD。一个 Repository 也可以保存同一聚合内的主记录和关联明细，或使用多表 JOIN 生成查询结果。实际开放哪些 API 取决于可靠的记录定位条件和明确的读写范围。
 
-Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [通用事务执行器](assets/templates/internal/infra/database/transaction.go.tmpl)。涉及多个仓储时，用同一事务句柄构造参与操作的仓储。中途失败整体回滚，提交成功后才返回成功响应。
+Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [sqlc 事务执行器](assets/data/sqlc/internal/infra/database/transaction.go.tmpl) 或 [GORM 事务执行器](assets/data/gorm/internal/infra/database/transaction.go.tmpl)。涉及多个仓储时，用同一事务句柄构造参与操作的仓储。中途失败整体回滚，提交成功后才返回成功响应。
 
 ### 3.4 Infrastructure 与 Shared
 
@@ -600,7 +634,7 @@ Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [�
 | --- | --- |
 | SQL 分析 | 识别方言、主键和组合键、默认值、可空性、唯一约束、外键、软删除字段及视图投影 |
 | Go Module 初始化 | 建立 `go.mod`、`go.sum`、启动入口、依赖装配、配置、`AGENTS.md` 和项目说明 |
-| Gin 或 net/http 与 GORM | 初始化 Router、中间件、数据库驱动、连接池、请求上下文和服务生命周期 |
+| HTTP 与数据访问组合 | 初始化 Router、中间件、数据库驱动、连接池、请求上下文和服务生命周期 |
 | 代码生成 | 为实际资源生成 Model、DTO、Handler、Service、Repository 和 Router，按需组织跨表查询 |
 | API 基础能力 | CRUD、条件分页、排序白名单、PATCH 三态字段、统一 JSON 响应、五位业务码和多语言提示 |
 | 视图和原生 SQL | 支持数据库视图、物化视图、CTE、UNION 和窗口查询。默认只读，只有可靠唯一键才生成详情 |
@@ -618,6 +652,23 @@ Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [�
 5. **验证结果**。运行 `gofmt`、`go mod tidy`、`go vet ./...`、`go test ./...` 和 `go build ./...`，在含 main.go 的入口目录执行 `go build ./`。核对生成的路由与读写范围，说明实际完成的验证和仍需准备的环境。
 
 生成项目的 README 记录本次实际输出、运行配置、启动命令和验证状态。目录树依据最终文件清单整理，关闭的功能不列为已提供。已有 README 保留人工说明。验收要求见 [测试与文档](references/verification.md)。
+
+### 维护 sqlc 项目
+
+从项目根目录运行以下命令。新项目使用 sqlc v1.31.1，已有项目使用自身锁定的版本。建议将生成文件与 SQL 一起提交，服务运行时无需安装 sqlc。
+
+```bash
+sqlc version
+sqlc compile
+sqlc generate
+sqlc vet
+sqlc diff
+go test ./...
+```
+
+修改表结构时更新 schema 或有序迁移，调整查询时修改业务包下的 SQL。对照新生成的参数、返回值和可空性更新 Repository，再用隔离数据库验证真实行为。使用测试模板时，先在隔离库准备表、视图与测试夹具，然后设置专用 `TEST_DB_DSN` 再执行 `go test -count=1 ./...`。未提供测试连接时，真实数据库用例会跳过。CI 在重新生成前运行 `sqlc diff` 可以发现遗漏提交的改动。生成命令不会替应用建库或执行迁移。
+
+PostgreSQL 可用 RETURNING 获取生成键，MySQL 的单个自增键可用 LastInsertId。创建和更新需要回读时复用同一事务。无法推断类型的独立 SELECT 需要补充相关对象定义，具体规则见 [sqlc 生成与维护](references/sqlc.md)。
 
 ### 安装与调用
 
@@ -657,7 +708,7 @@ $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 views.sql，
 保留生产代码与测试数据的边界，生成 Swagger，并运行基础验证。
 ```
 
-需要原生 HTTP 时，在请求中指定“使用 Go 1.27 和 net/http，按模块生成 Router，保留已有的 Swagger、Health Check、JWT 和响应协议”。选择标准库路由不改变数据访问方式。
+示例使用默认的 net/http + sqlc。需要其他组合时，可以直接指定“使用 Gin + sqlc”或“使用 net/http + GORM”。已有项目只增加接口时，会保留原有架构与路由契约。
 
 ## 6. 配置说明
 
@@ -668,8 +719,9 @@ $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 views.sql，
 | 配置项 | 默认值 | 作用 |
 | --- | --- | --- |
 | `project.module` | `auto` | 从项目或用户指定的 Go Module 路径确定 |
-| `project.http` | `gin` | 生成 Gin 或 `nethttp`（标准库 net/http）项目，已有项目沿用原框架 |
-| `project.orm` | `gorm` | 数据访问工具 |
+| `project.go_version` | `"1.27"` | 新项目 Go 版本，已有项目尊重 go.mod |
+| `project.http` | `nethttp` | 标准库 net/http 或 `gin` |
+| `project.data_access` | `sqlc` | 生成期选择 `sqlc` 或 `gorm`。旧 `project.orm` 在未指定新字段时生效 |
 | `api.routing.root` / `api.routing.version` | `internal/router` / `v1` | 路由目录和版本入口 |
 | `api.routing.module_entry` / `api.routing.resource_file` | `router.go` / `{module}_resource.go` | 每个模块初始生成的两个文件 |
 | `api.routing.split_resources` | `on_demand` | 需要独立子资源时才拆分 |
@@ -726,7 +778,7 @@ database:
 | --- | --- | --- |
 | `config.go`、`loader.go` | `APP_ENV`、配置文件路径 | 选定对应环境文件。环境未知或指定的必需文件缺失时报告错误，避免意外连接其他环境 |
 | `http.go` | `address`、`read_timeout`、`write_timeout`、`idle_timeout`、`max_body_bytes`、`shutdown_timeout` | `app/server.go` 设置 HTTP 时限，`middleware/http.go` 限制请求体，`app/shutdown.go` 使用退出期限 |
-| `database.go` | `dialect`、`DB_DSN`、`max_open`、`max_idle`、`lifetime`、`ping_timeout` | `providers.go` 映射为 [database.Config](assets/templates/internal/infra/database/database.go.tmpl)。驱动必须受支持，连接串非空，时限有效，`0 ≤ max_idle ≤ max_open` 且 `max_open > 0` |
+| `database.go` | `dialect`、`DB_DSN`、`max_open`、`max_idle`、`lifetime`、`ping_timeout` | `providers.go` 映射为 [sqlc](assets/data/sqlc/internal/infra/database/database.go.tmpl) 或 [GORM](assets/data/gorm/internal/infra/database/database.go.tmpl) 的 database.Config。驱动必须受支持，连接串非空，时限有效，`0 ≤ max_idle ≤ max_open` 且 `max_open > 0` |
 | `logger.go` | `level`、`format`、`output` | `infra/logger` 初始化日志，访问日志与慢查询日志共用脱敏策略 |
 | `api.go` | `prefix`、`page_size`、`max_page_size`、`default_language`、`languages`、`swagger_ui` | 路由、分页器、响应器与文档入口分别消费。默认页大小为正且不超过上限，默认语言有完整字典 |
 | `auth.go` | `issuer`、`audience`、`access_ttl`、`JWT_SECRET` | 启用 JWT 时检查签发方、受众、密钥与期限。缺少必要配置时拒绝启动受保护服务 |

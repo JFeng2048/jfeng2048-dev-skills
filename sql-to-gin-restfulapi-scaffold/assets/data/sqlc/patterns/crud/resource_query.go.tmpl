@@ -1,0 +1,31 @@
+package resource
+
+import (
+	"context"
+
+	dto "{{MODULE}}/internal/dto/resource"
+	"{{MODULE}}/internal/repository/dbgen"
+)
+
+func (r *Repository) List(ctx context.Context, f dto.Filter) ([]dto.Row, int64, error) {
+	limit, offset, err := f.Page.Bounds()
+	if err != nil {
+		return nil, 0, err
+	}
+	label := nullable(f.Label)
+	total, err := r.q.Count{{Resource}}(ctx, label)
+	if err != nil {
+		return nil, 0, err
+	}
+	rows, err := r.q.List{{Resource}}(ctx, dbgen.List{{Resource}}Params{
+		Label: label, Limit: limit, Offset: offset,
+	})
+	if err != nil {
+		return nil, 0, err
+	}
+	out := make([]dto.Row, 0, len(rows))
+	for _, row := range rows {
+		out = append(out, project(row.ID, row.Label, row.Note))
+	}
+	return out, total, nil
+}

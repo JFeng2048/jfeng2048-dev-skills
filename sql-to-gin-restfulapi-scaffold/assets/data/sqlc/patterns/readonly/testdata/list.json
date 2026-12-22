@@ -1,0 +1,6 @@
+[
+  {"name":"all visible groups","size":2,"total":2,"keys":["two","one"]},
+  {"name":"minimum count","min_count":2,"size":1,"total":1,"keys":["two"]},
+  {"name":"past end","min_count":2,"size":1,"offset":1,"total":1,"keys":[]},
+  {"name":"exclude deleted source rows","min_count":3,"size":1,"total":0,"keys":[]}
+]

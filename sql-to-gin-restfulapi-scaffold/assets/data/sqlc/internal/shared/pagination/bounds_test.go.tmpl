@@ -1,0 +1,24 @@
+package pagination
+
+import (
+	"testing"
+
+	"{{MODULE}}/test/testutil"
+)
+
+func TestBounds(t *testing.T) {
+	type sample struct {
+		Name         string
+		Size, Offset int64
+		Invalid      bool
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "bounds.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			p := Page{Size: int(tc.Size), Offset: int(tc.Offset)}
+			limit, offset, err := p.Bounds()
+			if (err != nil) != tc.Invalid || (err == nil && (int64(limit) != tc.Size || int64(offset) != tc.Offset)) {
+				t.Fatalf("bounds = %d, %d, %v", limit, offset, err)
+			}
+		})
+	}
+}

@@ -2,7 +2,7 @@
 
 ## 数据驱动测试
 
-测试代码放在被测包的目录内，JSON 紧邻测试文件放在本包的 testdata/。公共 [加载器](../assets/templates/test/testutil/loader.go.tmpl) 在 test/testutil/，以 go test 运行时的包工作目录为起点。例如 internal/service/<业务>/<业务>_service_test.go 通过 `testutil.LoadCases[Case](t, "list.json")` 读取 internal/service/<业务>/testdata/list.json。不同层可以有同名文件，互不共享。禁止从仓库根目录推算路径、调用 chdir 或把所有测试数据嵌入二进制。仓储 sql/ 下的 go:embed 仍用于运行时 SQL。
+测试代码放在被测包的目录内，JSON 紧邻测试文件放在本包的 testdata/。公共 [加载器](../assets/templates/test/testutil/loader.go.tmpl) 在 test/testutil/，以 go test 运行时的包工作目录为起点。例如 internal/service/<业务>/<业务>_service_test.go 通过 `testutil.LoadCases[Case](t, "list.json")` 读取 internal/service/<业务>/testdata/list.json。不同层可以有同名文件，互不共享。禁止从仓库根目录推算路径、调用 chdir 或把所有测试数据嵌入二进制。手写的嵌入 SQL 与测试夹具分开。sqlc 的查询由生成代码持有。
 
 - 每个动作文件为非空 JSON 数组，按场景建具名类型并逐条 t.Run。文件缺失、未知字段、空数组、尾随 JSON 应失败。跨用例不共享可变模拟状态。改用 test_data 等目录时同步修改加载器与所有用例。迁移旧集中式项目先查调用方，逐包迁移测试、路径和用例，确认无剩余引用后再移除旧入口。
 - Handler 测试通过 httptest 验证输入、路由、HTTP 状态、独立业务码、请求 ID、国际化、分页和错误响应。参考 [响应测试](../assets/templates/internal/shared/response/response_test.go.tmpl)。Service 测试通过本包接口注入替身，断言业务决策、参数、调用顺序和失败时不写入。Repository 测试关注实际过滤、绑定、扫描与持久化。
@@ -10,6 +10,12 @@
 - 对视图和复杂 SQL 验证无写路由、无不可靠详情键、软删除与租户过滤发生在聚合前、关联缺失、空集非 null、越界页保留 total、重复排序值稳定、投影非零字段正确，以及 count 和 data 使用相同绑定。若有物化视图，验证读取不会触发刷新。
 - 针对实际 DDL 生成成功路径和失败用例，覆盖必填/长度/枚举、唯一冲突、默认值、零值与显式 null、条件组合、排序拒绝、分页边界和空数组、详情/列表/计数一致性、软删后不可见、无效关联、父删除受限和事务中途失败回滚。涉及鉴权时验证缺失、过期、错误受众及权限。验证不同语言下消息变化而 code、field、rule 不变。
 - `test/integration` 连接明确的隔离数据库，分别用匹配方言的 DDL 验证真实约束、JOIN 和事务。每次独立建测试 schema 或使用可回滚事务，HTTP 测试也应注入同一测试事务。涉及并发和提交的测试使用独立连接及临时数据。没有测试库时明确跳过及报告，禁止清空现有数据库。
+
+## 数据访问回归
+
+- sqlc 在应用根目录运行 `sqlc version`、`sqlc compile`、`sqlc generate`、`sqlc vet` 和 `sqlc diff`。核对生成前后文件清单，重复生成不得改变内容。CI 在重新生成前运行 diff 检查已提交的文件。只格式化手写 Go，生成文件以工具输出为准。执行目标引擎集成测试，不以静态分析代替实际执行。
+- 验证同值更新、显式 NULL、缺失字段、生成键回读、绑定顺序、int32 溢出、空页、软删除过滤及事务读写。按真实操作测试唯一冲突、无效引用、受限删除和提交错误。测试连接只来自专用 TEST_DB_DSN 或项目已有的隔离配置。
+- 修改通用模板时，交叉验证 nethttp / gin × sqlc / gorm × PostgreSQL / MySQL。按实际项目用 go list -deps ./... 检查未引入另一种 HTTP 框架、持久化依赖、无关驱动或 sqlc CLI。GORM 无需 sqlc 工具和 dbgen。业务层不导入生成包。
 
 ## 架构回归
 
@@ -29,11 +35,11 @@
 新项目默认使用 Swaggo 和 Swagger UI。应用入口写元信息和 BasePath，Handler 注释包含标签、摘要、路径、方法、认证、语言、过滤/排序/分页参数、必填、枚举、成功及各类失败的具体 DTO。路径参数用花括号，版本前缀只出现一次。Swagger 2 中 Bearer 用 Authorization header 的 apiKey 并说明 Bearer 前缀。显式要求 OpenAPI 3 时用支持该版本的工具，验证实际输出版本。
 
 - 按具体资源描述泛型响应，例如 `@Success 200 {object} response.Response[UserPage]`，若生成器无法解析则定义有具体 data 类型的文档 DTO。错误响应带字段明细与示例，HTTP 403 对应 40300、404 对应 40400。不要把所有响应都写成无法展开的 object。注释示例中的业务码和语言要与实际响应一致。
-- 从项目根使用兼容版本的 `swag init -g cmd/api/main.go -o api --parseInternal` 生成 docs.go、swagger.json 和 swagger.yaml。遇到根目录没有 Go 文件且泛型类型无法解析时，用 -d 列举实际含 Go 源码的包目录并相对第一项指定入口，例如 `swag init -d cmd/api,internal/shared/response,internal/shared/errcode -g main.go -o api --parseInternal`。按项目补入 Handler、DTO 等具体包。先生成再编译注册生成包。仅按需解析依赖。按所选框架在 router/swagger.go 中注册 UI，默认开发环境 `/swagger/index.html`，文档 `/swagger/doc.json`，生产关闭或授权。已有路径和开关保持不变。提供可重复执行的文档生成命令和请求示例。检查规范文件可解析、路由和参数一致、引用均可解析、敏感字段未暴露。
+- 从项目根使用与 go.mod 中 github.com/swaggo/swag 版本匹配的 CLI，执行 `swag init -g cmd/api/main.go -o api --parseInternal` 生成 docs.go、swagger.json 和 swagger.yaml。遇到根目录没有 Go 文件且泛型类型无法解析时，用 -d 列举实际含 Go 源码的包目录并相对第一项指定入口，例如 `swag init -d cmd/api,internal/shared/response,internal/shared/errcode -g main.go -o api --parseInternal`。按项目补入 Handler、DTO 等具体包。先生成再编译注册生成包。仅按需解析依赖。按所选框架在 router/swagger.go 中注册 UI，默认开发环境 `/swagger/index.html`，文档 `/swagger/doc.json`，生产关闭或授权。已有路径和开关保持不变。提供可重复执行的文档生成命令和请求示例。检查规范文件可解析、路由和参数一致、引用均可解析、敏感字段未暴露。
 - 按项目实际入口完成 gofmt、go mod tidy、go vet ./...、go test ./...、go build ./...，对新增并发逻辑在环境允许时运行 go test -race ./...。运行可用的 DB 集成测试和 HTTP 冒烟。检查 README 的配置、数据库准备、启动和测试命令可用，同一 DDL 再次生成不改变无关代码。
 
 ## 生成项目的 README 验收
 
 - 在应用根目录核对 [README 模板](../assets/templates/README.md.tmpl) 的输出。目录树覆盖本次交付的源文件、配置示例、测试数据、文档和部署文件。移除模板后缀及全部占位符。排除版本控制元数据、本地秘密、临时缓存和构建二进制。树内每个路径在项目中都应存在。按需生成的文件标明用途，未生成的扩展能力不放进树中。
 - 逐项对照 go.mod、配置加载器、Router、Swagger 和测试结果。列出实际 HTTP 框架、路由扩展步骤、Swagger 和 Health Check 地址、开关与权限范围。区分已装配到路由的中间件与仅提供的工具函数，不能因存在 JWT 工具就宣称接口已受保护。只记录真实运行过的验证，标明未连接的外部依赖。
-- README 中的命令从该应用根目录执行，链接只指向可访问的文档。初始化后应可脱离 Skill 仓库阅读和使用。
+- README 与 AGENTS.md 的 {{DATA_ACCESS}} 要替换为所选实现的维护约定。sqlc 项目写明配置、schema 和查询路径、生成包禁止手改、工具版本及命令。GORM 项目记录实体映射和迁移策略。README 中的命令从该应用根目录执行，链接只指向可访问的文档。初始化后应可脱离 Skill 仓库阅读和使用。

@@ -1,8 +1,9 @@
 # 项目已有约定或用户指定的值优先。auto 表示根据 DDL 和设计文档推导。
 project:
   module: auto
-  http: gin # gin | nethttp（net/http）
-  orm: gorm
+  go_version: "1.27"
+  http: nethttp # nethttp（net/http） | gin
+  data_access: sqlc # sqlc | gorm，兼容旧 project.orm
   layout: modular_monolith
 architecture:
   layers: [handler, service, repository]

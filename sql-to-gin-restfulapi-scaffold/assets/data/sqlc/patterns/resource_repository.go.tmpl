@@ -1,0 +1,11 @@
+package resource
+
+import "{{MODULE}}/internal/repository/dbgen"
+
+type Repository struct {
+	q *dbgen.Queries
+}
+
+func NewRepository(db dbgen.DBTX) *Repository {
+	return &Repository{q: dbgen.New(db)}
+}

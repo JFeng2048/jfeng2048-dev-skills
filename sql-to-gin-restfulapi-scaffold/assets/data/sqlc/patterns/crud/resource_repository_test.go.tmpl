@@ -1,0 +1,97 @@
+package resource
+
+import (
+	"context"
+	"database/sql"
+	"errors"
+	"os"
+	"testing"
+	"time"
+
+	dto "{{MODULE}}/internal/dto/resource"
+	"{{MODULE}}/internal/infra/database"
+	"{{MODULE}}/internal/shared/pagination"
+	"{{MODULE}}/test/testutil"
+)
+
+func TestWrites(t *testing.T) {
+	type sample struct {
+		Name  string
+		Patch dto.Update
+		Label string
+		Note  *string
+	}
+	cases := testutil.LoadCases[sample](t, "write.json")
+	dsn := os.Getenv("TEST_DB_DSN")
+	if dsn == "" {
+		t.Skip("requires an isolated test database with schema installed")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
+	defer cancel()
+	db, err := database.Open(ctx, database.Config{
+		Dialect: "{{DIALECT}}", DSN: dsn, MaxOpen: 2, MaxIdle: 1,
+		Lifetime: time.Minute, PingTimeout: 3 * time.Second,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer db.Close()
+	within := database.Within(db, func(tx *sql.Tx) *Repository { return NewRepository(tx) })
+	for _, tc := range cases {
+		t.Run(tc.Name, func(t *testing.T) {
+			stop := errors.New("rollback test writes")
+			var id int64
+			err := within(ctx, func(repo *Repository) error {
+				note := "initial"
+				created, err := repo.Create(ctx, dto.Create{Label: "original", Note: &note})
+				if err != nil {
+					return err
+				}
+				id = created.ID
+				row, err := repo.Update(ctx, id, tc.Patch)
+				if err != nil {
+					return err
+				}
+				if row.ID != id || row.Label != tc.Label || (row.Note == nil) != (tc.Note == nil) || (row.Note != nil && *row.Note != *tc.Note) {
+					t.Fatalf("unexpected updated row: %+v", row)
+				}
+				filter := dto.Filter{Label: &tc.Label, Page: pagination.Page{Number: 1, Size: 1}}
+				rows, total, err := repo.List(ctx, filter)
+				if err != nil || total != 1 || len(rows) != 1 || rows[0].ID != id {
+					t.Fatalf("visible rows: %+v, total %d, error %v", rows, total, err)
+				}
+				filter.Page = pagination.Page{Number: 2, Size: 1, Offset: 1}
+				rows, total, err = repo.List(ctx, filter)
+				if err != nil || total != 1 || rows == nil || len(rows) != 0 {
+					t.Fatal("empty page lost total or array", err)
+				}
+				if err := repo.Delete(ctx, id); err != nil {
+					return err
+				}
+				if _, err := repo.Get(ctx, id); !errors.Is(err, sql.ErrNoRows) {
+					t.Fatal("deleted row still visible", err)
+				}
+				if err := repo.Delete(ctx, id); !errors.Is(err, sql.ErrNoRows) {
+					t.Fatal("repeated deletion", err)
+				}
+				rows, total, err = repo.List(ctx, filter)
+				if err != nil || total != 0 || len(rows) != 0 {
+					t.Fatal("deleted row counted", err)
+				}
+				// Leave a visible row so a mistaken commit is observable.
+				created, err = repo.Create(ctx, dto.Create{Label: "rollback"})
+				if err != nil {
+					return err
+				}
+				id = created.ID
+				return stop
+			})
+			if !errors.Is(err, stop) {
+				t.Fatalf("expected rollback, got %v", err)
+			}
+			if _, err := NewRepository(db).Get(ctx, id); !errors.Is(err, sql.ErrNoRows) {
+				t.Fatal("write escaped transaction", err)
+			}
+		})
+	}
+}

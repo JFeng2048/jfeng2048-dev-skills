@@ -3,7 +3,7 @@
 ## 先核对现状
 
 1. 查看现有 Router、Handler、app 装配、配置、Swagger 生成包、探针和测试。记录方法、完整路径、尾斜杠、参数名、路由保护、Middleware 顺序、响应状态及正文。把现有契约做成 httptest 回归用例。已有项目的路径、Handler 签名、框架版本和鉴权行为优先。
-2. 只选择一个 project.http。gin 使用 [Gin 模板](../assets/http/gin/)，nethttp 使用 [标准库模板](../assets/http/nethttp/)。自然语言 net/http 对应 nethttp。新项目的标准库路由使用 Go 1.22+ 的方法模式和 PathValue，在 Go 1.27 上验证。不要引入 Chi 或自建 Router 接口。切换 HTTP 框架不更改 Service、Repository、DTO 和数据库访问策略。
+2. 只选择一个 project.http，新项目默认 nethttp。gin 使用 [Gin 模板](../assets/http/gin/)，nethttp 使用 [标准库模板](../assets/http/nethttp/)。自然语言 net/http 对应 nethttp。新项目的标准库路由使用 Go 1.22+ 的方法模式和 PathValue，在 Go 1.27 上验证。不要引入 Chi 或自建 Router 接口。切换 HTTP 框架不更改 Service、Repository、DTO 和数据库访问策略。
 3. 沿用已有 API 前缀。新项目默认 /api/v1，根入口仅去掉前缀尾部的 /，模块追加一次公开资源路径，Resource 追加动作或路径参数。旧项目对外路径与目录可不同，不依赖文件夹名重新推算已有 URL。
 
 ## 选择并展开模板
@@ -24,7 +24,7 @@
 | CRUD | [Resource](../assets/patterns/crud/gin/internal/router/v1/module/module_resource.go.tmpl) | [Resource](../assets/patterns/crud/nethttp/internal/router/v1/module/module_resource.go.tmpl) |
 | 只读 | [Resource](../assets/patterns/readonly/gin/internal/router/v1/module/module_resource.go.tmpl) | [Resource](../assets/patterns/readonly/nethttp/internal/router/v1/module/module_resource.go.tmpl) |
 
-- CRUD 模板只提供路由绑定。根据实际 SQL 生成对应 Handler，裁掉不存在或无权开放的操作。只读实现按 [查询规则](queries.md) 选用 patterns/readonly/internal/ 的 DTO、Service、Repository、测试及 patterns/readonly/<框架>/internal/ 的 HTTP 适配，业务包名保持一致。两类操作属于同一主体时合入同一个 Resource 文件，不叠加两套注册入口。
+- CRUD 模板只提供路由绑定。根据实际 SQL 生成对应 Handler，裁掉不存在或无权开放的操作。只读实现按 [查询规则](queries.md) 选用 patterns/readonly/internal/ 的 DTO、Service、测试及 patterns/readonly/<框架>/internal/ 的 HTTP 适配，业务包名保持一致。按数据访问方式选择对应仓储与测试。两类操作属于同一主体时合入同一个 Resource 文件，不叠加两套注册入口。
 - 示例模块 user 的文件为 v1/user/router.go 与 v1/user/user_resource.go。新增业务只在 V1 入口接入一次，并在 app 装配依赖。只有实际新增的独立资源需要拆分时才在同一目录增加具名 Resource 文件并更新该模块的 router.go。禁止预拆、占位、扫描目录自动注册、重复注册和生成空模块。
 - 迁移时先迁入原绑定和保护策略，移除旧的注册调用，再清理确认已无引用的旧路由文件。保留既有全局日志、Recovery、请求 ID、Body 上限、CORS、限流及 JWT 顺序。原路由组携带的中间件必须下沉到等效的模块或操作范围。公开接口不能被误保护，受保护接口不能丢失鉴权。
 - Swagger 开启时先生成 api 包。Gin 选用 github.com/swaggo/gin-swagger 和 github.com/swaggo/files，net/http 直接挂载 github.com/swaggo/http-swagger/v2。两种方式均导入当前模块的 api 包，在 /swagger/ 下保留 index.html、doc.json 及 UI 资源。运行时关闭 UI 时不挂载对应路由，不能留下公开 doc.json。若生成时就明确禁用整个 Swagger 功能，裁掉其注册文件、调用、导入及相应测试，不能生成空实现。暂时没有业务接口时同样不生成空 V1 模块。

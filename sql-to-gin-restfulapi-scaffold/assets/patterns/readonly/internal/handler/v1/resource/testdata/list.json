@@ -3,6 +3,7 @@
   {"name":"invalid page","method":"GET","target":"?page=0","status":400,"code":40001},
   {"name":"duplicate filter","method":"GET","target":"?min_count=1&min_count=2","status":400,"code":40001},
   {"name":"invalid minimum","method":"GET","target":"?min_count=-1","status":400,"code":40001},
+  {"name":"query offset overflow","method":"GET","target":"?page=2147483649&page_size=1","overflow":true,"status":400,"code":40001},
   {"name":"repository error","method":"GET","target":"","failure":true,"status":500,"code":50000},
   {"name":"no creation","method":"POST","target":"","status":405,"code":40500},
   {"name":"no update","method":"PATCH","target":"","status":405,"code":40500},

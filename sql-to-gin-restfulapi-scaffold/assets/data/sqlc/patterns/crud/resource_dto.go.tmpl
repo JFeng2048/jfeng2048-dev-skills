@@ -1,0 +1,27 @@
+package resource
+
+import (
+	"{{MODULE}}/internal/shared/pagination"
+	"{{MODULE}}/internal/shared/patch"
+)
+
+type Create struct {
+	Label string  `json:"label"`
+	Note  *string `json:"note"`
+}
+
+type Update struct {
+	Label patch.Field[string] `json:"label"`
+	Note  patch.Field[string] `json:"note"`
+}
+
+type Filter struct {
+	Page  pagination.Page
+	Label *string
+}
+
+type Row struct {
+	ID    int64   `json:"id,string"`
+	Label string  `json:"label"`
+	Note  *string `json:"note"`
+}

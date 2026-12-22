@@ -1,0 +1,41 @@
+package database
+
+import (
+	"errors"
+
+	"github.com/go-sql-driver/mysql"
+	"github.com/jackc/pgx/v5/pgconn"
+)
+
+var (
+	ErrUnique     = errors.New("unique constraint")
+	ErrForeignKey = errors.New("foreign key constraint")
+	ErrCheck      = errors.New("check constraint")
+)
+
+// Classify retains the driver error for internal diagnostics, including commit failures.
+func Classify(err error) error {
+	var pg *pgconn.PgError
+	if errors.As(err, &pg) {
+		switch pg.Code {
+		case "23505":
+			return errors.Join(ErrUnique, err)
+		case "23503":
+			return errors.Join(ErrForeignKey, err)
+		case "23514":
+			return errors.Join(ErrCheck, err)
+		}
+	}
+	var my *mysql.MySQLError
+	if errors.As(err, &my) {
+		switch my.Number {
+		case 1062:
+			return errors.Join(ErrUnique, err)
+		case 1451, 1452:
+			return errors.Join(ErrForeignKey, err)
+		case 3819:
+			return errors.Join(ErrCheck, err)
+		}
+	}
+	return err
+}

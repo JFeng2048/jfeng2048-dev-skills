@@ -20,9 +20,12 @@ import (
 	"{{MODULE}}/test/testutil"
 )
 
-type stubRepository struct{ fail bool }
+type stubRepository struct{ fail, overflow bool }
 
 func (repo stubRepository) List(context.Context, dto.Filter) ([]dto.Row, int64, error) {
+	if repo.overflow {
+		return nil, 0, pagination.ErrInvalid
+	}
 	if repo.fail {
 		return nil, 0, errors.New("private database details")
 	}
@@ -36,13 +39,13 @@ func TestList(t *testing.T) {
 	}
 	type sample struct {
 		Name, Method, Target string
-		Failure              bool
+		Failure, Overflow    bool
 		Status               int
 		Code                 errcode.Code
 	}
 	for _, tc := range testutil.LoadCases[sample](t, "list.json") {
 		t.Run(tc.Name, func(t *testing.T) {
-			h := handler.NewHandler(service.NewService(stubRepository{fail: tc.Failure}), pagination.Limits{DefaultSize: 20, MaxSize: 100}, w)
+			h := handler.NewHandler(service.NewService(stubRepository{fail: tc.Failure, overflow: tc.Overflow}), pagination.Limits{DefaultSize: 20, MaxSize: 100}, w)
 			server := router.New("/api/v1", false, w, &health.Handler{Writer: w}, v1.Handlers{Module: h})
 			rec := httptest.NewRecorder()
 			server.ServeHTTP(rec, httptest.NewRequest(tc.Method, "/api/v1/{{RESOURCE_PATH}}"+tc.Target, nil))

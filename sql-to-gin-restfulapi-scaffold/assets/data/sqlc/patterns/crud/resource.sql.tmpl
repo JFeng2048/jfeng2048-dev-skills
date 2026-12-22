@@ -1,0 +1,27 @@
+-- name: Create{{Resource}} :{{CREATE_MODE}}
+INSERT INTO {{TABLE}} (label, note)
+VALUES (sqlc.arg(label), sqlc.narg(note)){{RETURNING}};
+
+-- name: Get{{Resource}} :one
+SELECT id, label, note FROM {{TABLE}}
+WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+
+-- name: Update{{Resource}} :execrows
+UPDATE {{TABLE}}
+SET label = COALESCE(sqlc.narg(label), label),
+    note = CASE WHEN {{SET_NOTE}} = 1 THEN sqlc.narg(note) ELSE note END
+WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+
+-- name: Delete{{Resource}} :execrows
+UPDATE {{TABLE}} SET deleted_at = CURRENT_TIMESTAMP
+WHERE id = sqlc.arg(id) AND deleted_at IS NULL;
+
+-- name: Count{{Resource}} :one
+SELECT COUNT(*) FROM {{TABLE}}
+WHERE deleted_at IS NULL AND label = COALESCE(sqlc.narg(label), label);
+
+-- name: List{{Resource}} :many
+SELECT id, label, note FROM {{TABLE}}
+WHERE deleted_at IS NULL AND label = COALESCE(sqlc.narg(label), label)
+ORDER BY id
+{{PAGINATION}};

@@ -1,0 +1,11 @@
+package pagination
+
+import "math"
+
+// Bounds checks the generated query's int32 parameters before narrowing.
+func (p Page) Bounds() (limit, offset int32, err error) {
+	if p.Size <= 0 || p.Size > math.MaxInt32 || p.Offset < 0 || p.Offset > math.MaxInt32 {
+		return 0, 0, ErrInvalid
+	}
+	return int32(p.Size), int32(p.Offset), nil
+}

@@ -56,3 +56,12 @@
     margin-block: 1rem;
   }
 }
+
+.retry {
+  min-height: 44px;
+  padding: 0.5rem 1.25rem;
+  border: 0;
+  background: var(--ink);
+  color: var(--paper);
+  border-radius: 2rem;
+}

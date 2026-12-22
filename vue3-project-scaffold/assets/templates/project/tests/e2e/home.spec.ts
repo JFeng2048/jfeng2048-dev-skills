@@ -6,6 +6,9 @@ test('选择书布、输入标题并切换语言', async ({ page }) => {
   page.on('console', (msg) => {
     if (msg.type() === 'error') errors.push(msg.text())
   })
+  await page.route('**/api/cloths', (route) =>
+    route.fulfill({ path: 'tests/testdata/cloths.json' }),
+  )
   await page.goto('/')
   await page.getByLabel('书名').fill('风从海上来')
   await page.getByRole('radio', { name: '湖蓝' }).check()

@@ -28,13 +28,20 @@ const externalStyles = {
 }
 
 const lines = (max) => ['warn', { max, skipBlankLines: true, skipComments: true }]
+const fixtureImports = {
+  group: ['**/mock', '**/mock/**', '**/tests/testdata/**'],
+  message: '业务代码只调用 API。原型数据由独立开发服务器提供，测试数据由测试加载。',
+}
 export default [
   { ignores: ['dist/**', 'coverage/**', 'playwright-report/**', 'test-results/**'] },
   ...ts.configs.recommended,
   ...vue.configs['flat/recommended'],
   {
     files: ['src/**/*.{ts,vue}'],
-    rules: { 'max-lines': lines(200) },
+    rules: {
+      'max-lines': lines(200),
+      'no-restricted-imports': ['error', { patterns: [fixtureImports] }],
+    },
   },
   {
     files: ['**/*.vue'],
@@ -69,6 +76,7 @@ export default [
         'error',
         {
           patterns: [
+            fixtureImports,
             {
               group: [
                 '@/views/**',

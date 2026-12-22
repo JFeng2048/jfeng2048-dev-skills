@@ -1,14 +1,26 @@
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useI18n } from 'vue-i18n'
-
-const tones = ['pine', 'lake', 'clay'] as const
-export type Tone = (typeof tones)[number]
+import { listCloths, type Tone } from '@/api/cloths'
+import { useLatestQuery } from '@/composables/useLatestQuery'
 
 export function useCover() {
   const { t } = useI18n()
   const title = ref('')
-  const tone = ref<Tone>('pine')
+  const tone = ref<Tone>()
   const displayTitle = computed(() => title.value.trim() || t('defaultTitle'))
-  const options = computed(() => tones.map((value) => ({ value, label: t(`tones.${value}`) })))
-  return { title, tone, displayTitle, options }
+  const { data, error, loading, run } = useLatestQuery((_: void, signal) => listCloths(signal))
+  const options = computed(() =>
+    (data.value ?? []).map((value) => ({
+      value,
+      label: t(`tones.${value}`),
+    })),
+  )
+
+  async function load() {
+    await run()
+    tone.value = data.value?.[0]
+  }
+
+  onMounted(load)
+  return { title, tone, displayTitle, options, error, loading, load }
 }

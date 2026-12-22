@@ -14,5 +14,9 @@
     "clay": "Vermilion"
   },
   "preview": "Cover preview",
-  "size": "A5 · 148 × 210 mm"
+  "size": "A5 · 148 × 210 mm",
+  "loading": "Loading bookcloth…",
+  "empty": "No bookcloth is available.",
+  "loadError": "Could not load bookcloth. Please try again.",
+  "retry": "Retry"
 }

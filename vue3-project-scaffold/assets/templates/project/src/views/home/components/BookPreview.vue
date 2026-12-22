@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
-import type { Tone } from '../composables/useCover'
+import type { Tone } from '@/api/cloths'
 
 defineProps<{ title: string; tone: Tone }>()
 const { t } = useI18n()

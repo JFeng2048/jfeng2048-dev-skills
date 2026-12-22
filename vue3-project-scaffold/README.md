@@ -22,6 +22,26 @@ $vue3-project-scaffold 在 ./site 创建一个独立装帧工作室的双语官�
 
 快速模式适合已有原型、业务后台或想直接看到运行效果的项目。品牌方向未定时，可以要求「先展示三版首屏和关键交互，等我选定再实现」。[视觉设计说明](references/visual-design.md) 介绍如何确定内容层次、字体、配色、布局和交互。
 
+### 先做原型，再接后端
+
+**默认 `pnpm dev` 走真实接口。只有 `pnpm dev:mock` 启动临时模拟服务。** 每次只用一个数据源，切换时停止当前进程再启动另一个命令。页面不需要改代码，真实接口失败时会显示错误。
+
+可以分三次提出需求，前一步的产物保留在项目里。
+
+| 阶段 | 给技能的指令示例 |
+| --- | --- |
+| 页面 | 先搭订单管理页，拆出筛选、结果列表和详情弹窗。后端还没好，这次先看布局和交互。 |
+| 演示 | 继续上次的订单页，在根目录 mock/ 加入可演示的数据，支持状态筛选、分页、编辑后重查和空列表。 |
+| 联调 | 读取最新的 OpenAPI，对齐订单字段和错误响应。验证真实接口后删除已接通的 Mock，保留测试。 |
+
+没有后端的动态项目使用独立的 [mock/](assets/templates/project/mock/) 目录。模板中 `GET /api/cloths` 返回书布目录，页面通过 [业务 API](assets/templates/project/src/api/cloths.ts) 请求它。正常演示返回三种书布。要复现其他状态，在项目根目录的 `.env.mock.local` 写入以下设置并重启演示进程。
+
+```dotenv
+MOCK_SCENARIO=empty
+```
+
+可选值为 `success`、`empty`、`slow`、`error`。未注册接口返回 404，模拟服务不向后端转发。测试使用独立的 `tests/testdata/`，应用运行时不读取它。
+
 ### 对接后台
 
 ```text
@@ -30,7 +50,9 @@ $vue3-project-scaffold 读取 docs/swagger.json，在现有 Vue 项目新增员�
 沿用现有登录和国际化，复用分页组件，并为接口错误和空结果增加测试。
 ```
 
-后端响应结构以实际契约为准。支持按 [接口约定](references/integration.md) 适配 Go 五位业务码或 FastAPI 响应。没有服务端时可明确要求使用本地演示数据。
+后端响应结构以实际契约为准。支持按 [接口约定](references/integration.md) 适配 Go 五位业务码或 FastAPI 响应。默认使用同源 `/api`。跨域联调时在目标项目的 `.env.local` 配置真实前缀，例如 `VITE_API_BASE_URL=http://localhost:8080/api`，确认后端允许该来源，再执行 `pnpm dev`。
+
+真实接口已具备的项目直接省去 Mock。原型完成联调后移除对应处理器和数据，最后一个接口接通时移除 `mock/`、`dev:mock` 命令及临时环境配置。重新运行检查即可。正式构建不加载模拟服务。
 
 ### 重构已有页面
 
@@ -50,7 +72,8 @@ $vue3-project-scaffold 拆分 src/views/order/OrderView.vue。
 | `src/features/<业务>/` | 多个页面共用的业务组件、校验与逻辑 |
 | `src/components/` | 不依赖具体业务的公共组件 |
 | `src/assets/style/` | 统一存放自有样式、设计变量、主题和第三方样式覆盖 |
-| `src/http/`、`src/api/` | 按需添加客户端与业务接口，隔离后端数据格式 |
+| `src/http/`、`src/api/` | 统一 HTTP 客户端与业务接口，隔离后端数据格式 |
+| `mock/` | 后端未就绪时临时提供 HTTP 响应，验收后可整体移除 |
 | `tests/` | 单元、组件、浏览器测试和 JSON 用例数据 |
 
 查看 [HomeView](assets/templates/project/src/views/home/HomeView.vue)、[通用选项组件](assets/templates/project/src/components/base/ChoiceGroup.vue) 和 [封面逻辑](assets/templates/project/src/views/home/composables/useCover.ts) 可以看到三层分工。新增页面时先查已有能力，再确定每个组件的复用范围。无需给简单页面预建空目录。
@@ -78,7 +101,8 @@ mv AGENTS.md.tmpl AGENTS.md
 mv gitignore.tmpl .gitignore
 pnpm install
 pnpm check
-pnpm dev
+# 本示例尚无后端，明确启动模拟服务
+pnpm dev:mock
 ```
 
 `pnpm check` 依次运行 ESLint、Stylelint、类型检查、Vitest 和生产构建。停止开发服务后，首次执行浏览器测试可运行以下命令。

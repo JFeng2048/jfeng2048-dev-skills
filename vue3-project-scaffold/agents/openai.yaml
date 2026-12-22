@@ -1,4 +1,4 @@
 interface:
   display_name: "Vue 3 项目搭建与组件化开发"
-  short_description: "从需求或原型搭建 Vue 3 项目，拆分视图、集中样式并持续检查开发规范"
-  default_prompt: "使用 $vue3-project-scaffold 根据我的需求搭建可运行的 Vue 3 项目，拆分可复用组件，集中样式并生成 AGENTS.md。"
+  short_description: "先搭 Vue 3 页面，无后端时独立演示 Mock，接入真实接口后移除模拟数据"
+  default_prompt: "使用 $vue3-project-scaffold 搭建 Vue 3 项目，先拆分页面和组件，集中样式并生成 AGENTS.md，后端未就绪时用独立 Mock 演示。"

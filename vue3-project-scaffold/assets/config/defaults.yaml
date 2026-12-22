@@ -5,6 +5,12 @@ bundler: Vite
 package_manager: pnpm
 ui_library: auto
 design_mode: auto
+workflow: prototype_first
+data_source:
+  default: real
+  prototype_command: pnpm dev:mock
+  temporary_directory: mock
+  fallback: false
 style_root: src/assets/style
 style_format: scss
 instructions: AGENTS.md

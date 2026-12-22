@@ -1,6 +1,6 @@
 # Vue 项目开发约定
 
-开始前阅读本文件、package.json、现有路由和相邻功能的实现。修改已有项目时保留原有业务契约和手写代码。若目录或工具链改变，同步修订这里的命令和约束。
+开始前查看项目内的 DESIGN.md、docs/components.md、docs/project-status.md、package.json、实际路由和相邻功能。没有这些文档时按需求和代码继续，不依赖其他工程。禁止将示例字段、品牌、角色、路径和响应格式当成业务需求。修改已有项目时保留原有业务契约和手写代码。若目录或工具链改变，同步修订这里的命令和约束。
 
 ## 每次新增或修改页面
 
@@ -12,16 +12,19 @@
 
 ## 原型与接口交接
 
-- 先完成页面结构和交互，再按需要补数据。可分多次交付，在项目 README 记录本次阶段和待确认接口。不要因缺少后端阻塞原型。
+- 先完成页面结构和交互，再按需要补数据。可分多次交付，在 docs/project-status.md 记录本次阶段、证据和待确认项。不要因缺少后端阻塞原型。
 - `pnpm dev` 默认且始终请求真实接口。缺少后端的动态项目在根目录创建临时 `mock/`，本地演示用 `pnpm dev:mock`。全项目二选一，不允许按接口混用、失败退回假数据或在正式构建中引入 Mock。
 - `pnpm build` 生成真实接口版本到 dist/。需要无后端原型时单独运行 `pnpm build:mock` 输出到 dist-mock/，用 `pnpm preview:mock` 预览。只发布对应目录的内容。模拟数据随包公开，只用虚构或已脱敏的数据。修改演示流程时更新 mock/tests 并运行 `pnpm test:mock`。
 - 模拟处理器共用 Web Request 和 Response 机制，须兼容浏览器。API 模块统一通过 `@/http/client` 创建客户端，禁止绕过客户端直连真实业务服务。新增页面部署后验证子目录加载与刷新。
 - View → composable → src/api → src/http。业务代码不导入 mock、tests/testdata，不判断数据模式，不在页面写死演示记录。用同一请求契约模拟正常、空、慢和失败。涉及写入时验证修改后重查的一致性。
-- 接口可用后用真实请求核对字段、分页、错误、权限与写入。对齐 DTO 适配，移除对应模拟处理器和数据。最后一个接口接通时移除 mock/、所有以 :mock 结尾的命令、相关配置及说明，复测默认启动、构建和核心流程。保留独立的自动化测试用例。已有真实接口不重建 Mock。
+- 接口可用后用真实请求核对字段、分页、错误、权限与写入。对齐 DTO 适配，移除对应模拟处理器和数据。最后一个接口接通时移除 mock/、src/assets/style/review/、所有以 :mock 结尾的命令、相关配置及说明，复测默认启动、构建和核心流程。保留独立的自动化测试用例。已有真实接口不重建 Mock。无接口时不强制定义资源、角色或假数据。
+
+- 遇到真实业务请求时，按需在 docs/api 维护 openapi.yaml、接口需求、错误说明、联调状态和差异。区分草案、已比对和已验证。已有契约不覆盖，页面展示字段不自动等同于请求字段。纯本地页面不需要接口文档。
+- 模拟角色、场景和存储按项目配置，禁止预设业务数据。MOCK_REVIEW 仅用于原型。正式版和 build:staging 均使用真实来源。
 
 ## 样式和视觉
 
-- 全部自有样式放到 **src/assets/style/**，按 components、features、layouts、views 镜像组件归属。每个有样式的组件使用单独文件，不重复引用其他组件的 SCSS。公共部分提取为变量或 mixin。示例 `<style scoped lang="scss" src="@/assets/style/views/order/order-table.scss"></style>`。
+- 全部自有样式放到 **src/assets/style/**，按 components、features、layouts、views 镜像组件归属。每个有样式的组件使用单独文件，不重复引用其他组件的 SCSS。公共部分提取为变量或 mixin。示例 `<style scoped lang="scss" src="@/assets/style/views/home/preview-grid.scss"></style>`。
 - 禁止 SFC 样式正文、模板静态内联样式、模板中的 style 标签、用 TS 拼接 CSS。有限状态用 class 或 data 属性，连续动态数值只用 CSS 自定义属性传给外部 SCSS。
 - 全局重置和变量只在 src/assets/style/index.scss 引入一次，组件级样式不重复汇总。颜色、字阶、间距和动效优先查 tokens。主题只覆盖语义变量。第三方样式覆盖集中到 overrides，限定作用范围。
 - 延续项目品牌和已有主操作。先用真实内容判断布局，再决定列表、表格、时间线或其他展示形式。用户可见文本放 src/locales，保持语言键一致。语义化元素、键盘焦点、对比度、窄屏及减少动效都需检查。
@@ -30,4 +33,4 @@
 
 - 复核组件职责，View、业务组件和 composable 接近 200 行或公共组件接近 150 行时检查拆分边界。避免通过缩行、转移整块模板或关闭规则消除告警。
 - 逻辑、组件和流程测试分别放 tests/unit、tests/components 和 tests/e2e。多组业务输入用 tests/testdata 维护。行为变更同步更新断言。
-- 运行 `pnpm check`。涉及 UI 时运行 `pnpm test:e2e` 并检查桌面与手机布局、键盘和控制台。未运行项目明确说明原因。新增可复用能力或变更架构时更新对应文档。
+- 运行 `pnpm check`。涉及 UI 时运行 `pnpm test:e2e` 并检查桌面与手机布局、键盘和控制台。未运行项目明确说明原因。新增或变更公共组件时更新 docs/components.md。视觉决策更新 DESIGN.md，进度按受影响项更新 docs/project-status.md。核对目标路径，保持重复执行幂等。

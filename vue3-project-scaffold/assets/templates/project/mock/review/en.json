@@ -1,0 +1,16 @@
+{
+  "title": "Prototype review",
+  "role": "Role",
+  "state": "Response",
+  "success": "Success",
+  "empty": "No data",
+  "error": "Failed",
+  "slow": "Slow",
+  "delay": "Extra delay",
+  "language": "Language",
+  "dark": "Dark mode",
+  "reset": "Reset demo data",
+  "gallery": "Design system",
+  "colors": "Colors",
+  "disabled": "Disabled"
+}

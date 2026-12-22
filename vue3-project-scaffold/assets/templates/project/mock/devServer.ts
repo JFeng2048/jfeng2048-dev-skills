@@ -3,7 +3,7 @@ import type { Plugin } from 'vite'
 import { dispatch } from './dispatch.ts'
 import type { Scenario } from './types.ts'
 
-export function mockApi(scenario: Scenario): Plugin {
+export function mockApi(scenario: Scenario, browser: boolean): Plugin {
   return {
     name: 'local-api',
     apply: 'serve',
@@ -11,6 +11,11 @@ export function mockApi(scenario: Scenario): Plugin {
       vite.middlewares.use(async (req, res, next) => {
         const raw = req.url ?? '/'
         if (!/^\/api(?:\/|\?|$)/.test(raw)) return next()
+        if (browser) {
+          res.statusCode = 404
+          res.end('Mock requests are handled in the browser')
+          return
+        }
         const controller = new AbortController()
         res.once('close', () => controller.abort())
         try {

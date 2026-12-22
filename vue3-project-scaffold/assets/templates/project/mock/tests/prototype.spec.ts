@@ -1,28 +1,37 @@
 import { expect, test } from '@playwright/test'
 import { loadEnv } from 'vite'
 
-const { MOCK_SCENARIO } = loadEnv('mock', process.cwd(), 'MOCK_')
-
-test('静态原型独立加载和刷新，无需后端请求', async ({ page }) => {
-  const network: string[] = []
-  const errors: string[] = []
-  page.on('pageerror', (error) => errors.push(error.message))
-  page.on('request', (request) => {
-    if (['fetch', 'xhr'].includes(request.resourceType())) network.push(request.url())
+test('静态站点无需连接业务服务', async ({ page, baseURL }) => {
+  const issues: string[] = []
+  const origin = new URL(baseURL!).origin
+  page.on('pageerror', (error) => issues.push(error.message))
+  page.on('websocket', (socket) => issues.push(socket.url()))
+  await page.route('**/*', async (route) => {
+    const req = route.request()
+    if (
+      new URL(req.url()).origin !== origin ||
+      req.method() !== 'GET' ||
+      ['xhr', 'fetch', 'eventsource'].includes(req.resourceType()) ||
+      new URL(req.url()).pathname.startsWith('/api/')
+    ) {
+      issues.push(req.url())
+      return route.abort()
+    }
+    return route.continue()
   })
-
-  // No page.route here: only the files from dist-mock are served.
   await page.goto('/')
-  if (MOCK_SCENARIO === 'error') {
-    await expect(page.getByRole('alert')).toContainText('加载失败')
-  } else if (MOCK_SCENARIO === 'empty') {
-    await expect(page.getByRole('status')).toHaveText('暂无可选书布')
-  } else {
-    await page.getByRole('radio', { name: '湖蓝' }).check()
-    await expect(page.locator('figure')).toContainText('湖蓝')
+  await page.getByRole('radio', { name: '2' }).check()
+  await page.reload()
+  await expect(page.getByRole('radio', { name: '3' })).toBeChecked()
+  const toggle = page.getByRole('button', { name: '原型评审' })
+  if (loadEnv('mock', process.cwd(), 'MOCK_').MOCK_REVIEW === 'true') {
+    await toggle.click()
+    await page.getByLabel('深色模式').check()
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark')
+    await page.getByRole('link', { name: '/__design-system' }).click()
+    await expect(page.getByRole('heading', { name: '设计系统' })).toBeVisible()
     await page.reload()
-    await expect(page.getByRole('radio', { name: '松绿' })).toBeChecked()
-  }
-  expect(errors).toEqual([])
-  expect(network).toEqual([])
+    await expect(page.getByRole('heading', { name: '设计系统' })).toBeVisible()
+  } else await expect(toggle).toHaveCount(0)
+  expect(issues).toEqual([])
 })

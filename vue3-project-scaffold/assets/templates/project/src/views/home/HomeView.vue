@@ -1,43 +1,28 @@
 <script setup lang="ts">
 import { useI18n } from 'vue-i18n'
+import { ref } from 'vue'
 import ChoiceGroup from '@/components/base/ChoiceGroup.vue'
-import BookPreview from './components/BookPreview.vue'
-import { useCover } from './composables/useCover'
 
 const { t } = useI18n()
-const { title, tone, displayTitle, options, loading, error, load } = useCover()
+const columns = ref(3)
+const options = [2, 3, 4].map((value) => ({ value: String(value), label: String(value) }))
 </script>
 
 <template>
   <main class="home">
     <section>
-      <p class="collection">{{ t('collection') }}</p>
-      <h1>{{ t('headline') }}</h1>
-      <p>{{ t('description') }}</p>
-      <label class="title-field">
-        {{ t('title') }}
-        <input v-model="title" maxlength="22" :placeholder="t('defaultTitle')" />
-      </label>
-      <p v-if="loading" role="status">{{ t('loading') }}</p>
-      <div v-else-if="error" role="alert">
-        <p>{{ t('loadError') }}</p>
-        <button class="retry" type="button" @click="load">{{ t('retry') }}</button>
-      </div>
-      <p v-else-if="!options.length" role="status">{{ t('empty') }}</p>
+      <h1>{{ t('home') }}</h1>
       <ChoiceGroup
-        v-else-if="tone"
-        v-model="tone"
-        name="cloth"
-        :label="t('cloth')"
+        :model-value="String(columns)"
+        name="columns"
+        :label="t('columns')"
         :options="options"
-      >
-        <template #default="{ option }">
-          <span class="swatch" :data-tone="option.value"></span>
-          {{ option.label }}
-        </template>
-      </ChoiceGroup>
+        @update:model-value="columns = Number($event)"
+      />
     </section>
-    <BookPreview v-if="tone" :title="displayTitle" :tone="tone" />
+    <div class="grid" :data-columns="columns" aria-hidden="true">
+      <span v-for="i in 12" :key="i"></span>
+    </div>
   </main>
 </template>
 

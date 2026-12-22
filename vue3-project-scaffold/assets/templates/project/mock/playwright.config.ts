@@ -5,6 +5,7 @@ const baseURL = 'http://127.0.0.1:4174'
 export default defineConfig({
   ...base,
   testDir: './tests',
+  testMatch: '**/prototype.spec.ts',
   use: { ...base.use, baseURL },
   webServer: {
     cwd: process.cwd(),

@@ -1,8 +1,10 @@
 export type Scenario = 'success' | 'empty' | 'error' | 'slow'
-
-type Result = { status: number; body?: unknown }
-export type MockHandler = (input: {
+export type Result = { status: number; body?: unknown }
+export type Context = {
+  id?: string
+  role: string
   request: Request
   query: URLSearchParams
   scenario: Scenario
-}) => Result | Promise<Result>
+}
+export type MockHandler = (input: Context) => Result | Promise<Result>

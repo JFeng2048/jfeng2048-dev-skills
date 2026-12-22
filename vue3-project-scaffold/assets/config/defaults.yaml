@@ -14,6 +14,11 @@ data_source:
   production_output: dist
   temporary_directory: mock
   fallback: false
+  storage: memory
+  review: false
+  staging_output: dist-staging
+  roles: []
+  resources: []
 style_root: src/assets/style
 style_format: scss
 instructions: AGENTS.md

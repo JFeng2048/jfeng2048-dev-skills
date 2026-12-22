@@ -79,11 +79,11 @@ $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 database-design.md，
 并为部门删除限制补齐测试和 Swagger 文档。
 ```
 
-生成后端后，也可以继续用 Swagger 文档搭建前端。
+Vue 前端可独立从设计稿、需求或已有项目开始。
 
 ```text
-$vue3-project-scaffold 根据 api/swagger.json 在 ./web 创建 Vue 3 员工管理后台。
-复用表单与分页组件，支持组合筛选和编辑，在 AGENTS.md 中记录组件与样式规范。
+$vue3-project-scaffold 根据我的原型在 ./web 创建 Vue 3 项目。
+复用组件，集中管理样式，按实际页面整理设计约定和接口需求。
 ```
 
 ## 本地开发

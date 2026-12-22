@@ -1,22 +1,6 @@
 {
-  "brand": "ZHIJIAN",
-  "studio": "Bookbinding Studio",
+  "brand": "Vue 3",
+  "home": "Layout preview",
   "switchLocale": "简体中文",
-  "collection": "Clothbound editions",
-  "headline": "A cover for your story",
-  "description": "Choose a bookcloth and try your title on the cover of a journal.",
-  "title": "Book title",
-  "defaultTitle": "A Passing Breeze",
-  "cloth": "Bookcloth",
-  "tones": {
-    "pine": "Pine",
-    "lake": "Lake",
-    "clay": "Vermilion"
-  },
-  "preview": "Cover preview",
-  "size": "A5 · 148 × 210 mm",
-  "loading": "Loading bookcloth…",
-  "empty": "No bookcloth is available.",
-  "loadError": "Could not load bookcloth. Please try again.",
-  "retry": "Retry"
+  "columns": "Grid columns"
 }

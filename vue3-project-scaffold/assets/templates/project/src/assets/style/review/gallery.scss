@@ -1,0 +1,34 @@
+.gallery {
+  margin: 2rem var(--gutter) 6rem;
+
+  a {
+    color: inherit;
+  }
+}
+
+.palette {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+  margin-block: 1rem;
+
+  span {
+    padding: 2rem 1rem;
+    border: 1px solid var(--rule);
+  }
+
+  [data-token='ink'] {
+    background: var(--ink);
+    color: var(--paper);
+  }
+
+  [data-token='muted'] {
+    background: var(--muted);
+    color: var(--paper);
+  }
+
+  [data-token='accent'] {
+    background: var(--accent);
+    color: var(--paper);
+  }
+}

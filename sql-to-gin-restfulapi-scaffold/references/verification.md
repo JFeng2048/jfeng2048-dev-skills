@@ -17,16 +17,23 @@
 - 选择同一主体下的关联读取和无单一主体的独立投影各做一次归属复核。只有前者时不额外生成合成业务包。没有实体表的只读接口仍应通过 Handler、Service、Repository 到达数据源。
 - 多表写入测试包含第二步失败后的完整回滚、成功提交和事务内读取自己写入的记录。不要只验证 mock 的调用次数。
 
+## Router 回归
+
+- 先盘点真实路由和 Middleware，迁移后比较 HTTP 方法、路径、参数、鉴权、响应体和状态。对新增模块再次运行生成，检查只有一个模块注册调用。禁止同时保留旧入口注册和新入口注册。通过实际构建 Router 检测冲突，不捕获并忽略注册异常。
+- 运行 [根路由测试](../assets/templates/test/integration/router_test.go.tmpl) 及 [数据文件](../assets/templates/test/integration/testdata/router.json)。已有项目先按原契约适配测试。覆盖 Swagger UI、JSON、静态资源、禁用状态，以及依赖正常、故障和存活不依赖数据库。测试必须经过实际根入口，不能在测试中手工复制路由表。
+- 根据所选框架适配 [Gin 模块保护测试](../assets/http/gin/test/integration/protected_test.go.tmpl) 或 [标准库模块保护测试](../assets/http/nethttp/test/integration/protected_test.go.tmpl)。选取实际注册的读取路径，验证请求 ID、一次全局处理、JWT 拒绝与放行、公开探针、错误国际化、404、405 和 Allow。JWT 关闭时只去除相应依赖及专用测试，保留已有保护策略。分别测试 CRUD 路径参数与只读操作，避免两种框架对同一业务生成不同 URL。
+- 执行 gofmt、go vet ./...、go test ./...、go build ./...。根目录有 Go 入口时额外执行 go build ./。仅有 cmd/api 入口时在入口目录执行 go build ./，输出不要覆盖已有文件。net/http 工程检查依赖树中没有 Gin 或 Chi。
+
 ## Swagger
 
 新项目默认使用 Swaggo 和 Swagger UI。应用入口写元信息和 BasePath，Handler 注释包含标签、摘要、路径、方法、认证、语言、过滤/排序/分页参数、必填、枚举、成功及各类失败的具体 DTO。路径参数用花括号，版本前缀只出现一次。Swagger 2 中 Bearer 用 Authorization header 的 apiKey 并说明 Bearer 前缀。显式要求 OpenAPI 3 时用支持该版本的工具，验证实际输出版本。
 
 - 按具体资源描述泛型响应，例如 `@Success 200 {object} response.Response[UserPage]`，若生成器无法解析则定义有具体 data 类型的文档 DTO。错误响应带字段明细与示例，HTTP 403 对应 40300、404 对应 40400。不要把所有响应都写成无法展开的 object。注释示例中的业务码和语言要与实际响应一致。
-- 从项目根使用兼容版本的 `swag init -g cmd/api/main.go -o api --parseInternal` 生成 docs.go、swagger.json 和 swagger.yaml。遇到根目录没有 Go 文件且泛型类型无法解析时，用 -d 列举实际含 Go 源码的包目录并相对第一项指定入口，例如 `swag init -d cmd/api,internal/shared/response,internal/shared/errcode -g main.go -o api --parseInternal`。按项目补入 Handler、DTO 等具体包。先生成再编译注册生成包。仅按需解析依赖。Gin 注册 UI，默认开发环境 `/swagger/index.html`，生产关闭或授权。提供可重复执行的文档生成命令和请求示例。检查规范文件可解析、路由和参数一致、引用均可解析、敏感字段未暴露。
+- 从项目根使用兼容版本的 `swag init -g cmd/api/main.go -o api --parseInternal` 生成 docs.go、swagger.json 和 swagger.yaml。遇到根目录没有 Go 文件且泛型类型无法解析时，用 -d 列举实际含 Go 源码的包目录并相对第一项指定入口，例如 `swag init -d cmd/api,internal/shared/response,internal/shared/errcode -g main.go -o api --parseInternal`。按项目补入 Handler、DTO 等具体包。先生成再编译注册生成包。仅按需解析依赖。按所选框架在 router/swagger.go 中注册 UI，默认开发环境 `/swagger/index.html`，文档 `/swagger/doc.json`，生产关闭或授权。已有路径和开关保持不变。提供可重复执行的文档生成命令和请求示例。检查规范文件可解析、路由和参数一致、引用均可解析、敏感字段未暴露。
 - 按项目实际入口完成 gofmt、go mod tidy、go vet ./...、go test ./...、go build ./...，对新增并发逻辑在环境允许时运行 go test -race ./...。运行可用的 DB 集成测试和 HTTP 冒烟。检查 README 的配置、数据库准备、启动和测试命令可用，同一 DDL 再次生成不改变无关代码。
 
 ## 生成项目的 README 验收
 
 - 在应用根目录核对 [README 模板](../assets/templates/README.md.tmpl) 的输出。目录树覆盖本次交付的源文件、配置示例、测试数据、文档和部署文件。移除模板后缀及全部占位符。排除版本控制元数据、本地秘密、临时缓存和构建二进制。树内每个路径在项目中都应存在。按需生成的文件标明用途，未生成的扩展能力不放进树中。
-- 逐项对照 go.mod、配置加载器、Router、Swagger 和测试结果。区分已装配到路由的中间件与仅提供的工具函数，不能因存在 JWT 工具就宣称接口已受保护。只记录真实运行过的验证，标明未连接的外部依赖。
+- 逐项对照 go.mod、配置加载器、Router、Swagger 和测试结果。列出实际 HTTP 框架、路由扩展步骤、Swagger 和 Health Check 地址、开关与权限范围。区分已装配到路由的中间件与仅提供的工具函数，不能因存在 JWT 工具就宣称接口已受保护。只记录真实运行过的验证，标明未连接的外部依赖。
 - README 中的命令从该应用根目录执行，链接只指向可访问的文档。初始化后应可脱离 Skill 仓库阅读和使用。

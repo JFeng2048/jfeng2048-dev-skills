@@ -1,0 +1,17 @@
+package v1
+
+import (
+	"github.com/gin-gonic/gin"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+	"{{MODULE}}/internal/router/v1/module"
+)
+
+type Handlers struct {
+	Module           *handler.Handler
+	ModuleMiddleware []gin.HandlerFunc
+}
+
+func Register(r gin.IRoutes, prefix string, h Handlers) {
+	module.Register(r, prefix, h.Module, h.ModuleMiddleware...)
+}

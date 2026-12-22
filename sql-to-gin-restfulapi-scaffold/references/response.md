@@ -23,4 +23,4 @@ HTTP 层正常设置响应状态。JSON 的 `code` 是独立的五位整数，�
 
 - `message` 和 `errors[].message` 均翻译。`code`、JSON 字段路径、`rule` 不随语言变化。新增字段规则时为所有语言生成对应文案，带参数的文案使用具名参数模板，校验参数并翻译字段标签。通用码需要区分创建、更新、删除文案时单独选择翻译键。
 - `data` 必有，空对象结果按契约取 `null`，列表始终为数组。`errors` 只在有明细时返回。`request_id` 同日志、响应头一致，`timestamp` 为毫秒 Unix 时间，业务时间为 RFC 3339。禁止返回秘密、堆栈、敏感输入。
-- 在路由注册前装配请求 ID、恢复和响应处理，使鉴权、绑定、未知路由等分支也走同一响应器。使用 Gin 的 ShouldBind 系列，避免先写 HTTP 状态后再次写错误。
+- 在路由注册前装配请求 ID、恢复和响应处理，使鉴权、绑定、未知路由等分支也走同一响应器。Gin 使用 ShouldBind 系列和 [Writer.Write](../assets/http/gin/internal/shared/response/gin.go.tmpl)。net/http 使用标准库解码和 [Writer.WriteHTTP](../assets/templates/internal/shared/response/http.go.tmpl)，写入后立即返回。两者共享响应构造、翻译和业务码。避免重复写入 HTTP 状态。

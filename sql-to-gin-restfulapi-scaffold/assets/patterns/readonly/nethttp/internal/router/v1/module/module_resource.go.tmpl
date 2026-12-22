@@ -1,0 +1,15 @@
+package module
+
+import (
+	"net/http"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+)
+
+func registerResource(mux *http.ServeMux, path string, h *handler.Handler, guards ...func(http.Handler) http.Handler) {
+	var list http.Handler = http.HandlerFunc(h.List)
+	for i := len(guards) - 1; i >= 0; i-- {
+		list = guards[i](list)
+	}
+	mux.Handle("GET "+path, list)
+}

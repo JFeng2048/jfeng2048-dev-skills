@@ -1,0 +1,75 @@
+package integration_test
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"net/http/httptest"
+	"strings"
+	"testing"
+	"time"
+
+	"{{MODULE}}/internal/handler/health"
+	"{{MODULE}}/internal/router"
+	"{{MODULE}}/internal/router/v1"
+	"{{MODULE}}/internal/shared/response"
+	"{{MODULE}}/test/testutil"
+)
+
+func TestRootRoutes(t *testing.T) {
+	writer, err := response.New("zh-CN", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	type sample struct {
+		Name, Method, Path, Type, State string
+		Swagger, Down, Probe            bool
+		Status, Code                    int
+	}
+	for _, tc := range testutil.LoadCases[sample](t, "router.json") {
+		t.Run(tc.Name, func(t *testing.T) {
+			calls := 0
+			probes := &health.Handler{Writer: writer, Timeout: time.Second, Check: func(ctx context.Context) error {
+				calls++
+				if _, ok := ctx.Deadline(); !ok {
+					t.Fatal("missing probe deadline")
+				}
+				if tc.Down {
+					return errors.New("private dependency details")
+				}
+				return nil
+			}}
+			// Exercise infrastructure endpoints only. Module tests supply working handlers.
+			server := router.New("/api/v1", tc.Swagger, writer, probes, v1.Handlers{})
+			rec := httptest.NewRecorder()
+			req := httptest.NewRequest(tc.Method, tc.Path, nil)
+			req.Header.Set("Accept-Language", "en")
+			server.ServeHTTP(rec, req)
+			if rec.Code != tc.Status || !strings.HasPrefix(rec.Header().Get("Content-Type"), tc.Type) || rec.Header().Get("X-Request-ID") == "" {
+				t.Fatalf("%s: HTTP %d, headers %v", tc.Path, rec.Code, rec.Header())
+			}
+			if (tc.Probe && calls != 1) || (!tc.Probe && calls != 0) {
+				t.Fatal("unexpected dependency probes", calls)
+			}
+			if tc.Status == 405 && !strings.Contains(rec.Header().Get("Allow"), "GET") {
+				t.Fatal("missing Allow")
+			}
+			if tc.Code != 0 {
+				var result response.Response[map[string]string]
+				if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+					t.Fatal(err)
+				}
+				if int(result.Code) != tc.Code || result.Data["status"] != tc.State || result.RequestID != rec.Header().Get("X-Request-ID") || rec.Header().Get("Content-Language") != "en" || strings.Contains(rec.Body.String(), "private dependency details") {
+					t.Fatal(rec.Body.String())
+				}
+			} else if tc.Path == "/swagger/doc.json" {
+				var spec struct{ Paths map[string]any }
+				if err := json.Unmarshal(rec.Body.Bytes(), &spec); err != nil || len(spec.Paths) == 0 {
+					t.Fatalf("invalid or empty Swagger spec: %v", err)
+				}
+			} else if rec.Body.Len() == 0 {
+				t.Fatal("empty Swagger asset")
+			}
+		})
+	}
+}

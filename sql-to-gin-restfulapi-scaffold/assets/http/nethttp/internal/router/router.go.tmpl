@@ -1,0 +1,25 @@
+package router
+
+import (
+	"net/http"
+	"strings"
+
+	"{{MODULE}}/internal/handler/health"
+	"{{MODULE}}/internal/middleware"
+	"{{MODULE}}/internal/router/v1"
+	"{{MODULE}}/internal/shared/response"
+)
+
+func New(prefix string, swaggerUI bool, writer *response.Writer, probes *health.Handler, handlers v1.Handlers, global ...func(http.Handler) http.Handler) http.Handler {
+	mux := http.NewServeMux()
+	if swaggerUI {
+		registerSwagger(mux)
+	}
+	registerHealth(mux, probes)
+	v1.Register(mux, strings.TrimRight(prefix, "/"), handlers)
+	h := middleware.Routing(mux, writer)
+	for i := len(global) - 1; i >= 0; i-- {
+		h = global[i](h)
+	}
+	return middleware.RequestID(h)
+}

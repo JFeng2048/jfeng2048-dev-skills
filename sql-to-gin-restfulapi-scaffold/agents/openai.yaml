@@ -1,4 +1,4 @@
 interface:
   display_name: "SQL 生成 Go REST API"
-  short_description: "按业务分包生成 Go 三层 API，支持表、视图、跨表查询与包内测试"
+  short_description: "为 Gin 或 net/http 生成三层 Go API，按业务模块注册路由"
   default_prompt: "使用 $sql-to-gin-restfulapi-scaffold 根据我的 SQL 按业务分包生成 Go API，为可写实体生成 CRUD，为视图与复杂查询生成只读接口并验证。"

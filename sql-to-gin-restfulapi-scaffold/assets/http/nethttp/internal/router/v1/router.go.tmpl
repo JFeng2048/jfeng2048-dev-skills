@@ -1,0 +1,17 @@
+package v1
+
+import (
+	"net/http"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+	"{{MODULE}}/internal/router/v1/module"
+)
+
+type Handlers struct {
+	Module           *handler.Handler
+	ModuleMiddleware []func(http.Handler) http.Handler
+}
+
+func Register(mux *http.ServeMux, prefix string, h Handlers) {
+	module.Register(mux, prefix, h.Module, h.ModuleMiddleware...)
+}

@@ -20,9 +20,9 @@
 
 ## 可选的三层参考实现
 
-[只读示例](../assets/patterns/readonly/internal/) 只演示一组分组结果的筛选与分页，不属于默认项目文件。仅在适用时按以下方式适配。
+[通用只读示例](../assets/patterns/readonly/internal/) 和 [Gin Handler](../assets/patterns/readonly/gin/internal/handler/v1/resource/resource_handler.go.tmpl) 或 [net/http Handler](../assets/patterns/readonly/nethttp/internal/handler/v1/resource/resource_handler.go.tmpl) 只演示一组分组结果的筛选与分页，不属于默认项目文件。仅在适用时按以下方式适配。
 
 - 将目录、文件名前缀、包声明、import 和测试包中的 resource 替换为目标业务名。已有包追加方法和接口，不重定义 Handler、Service、Repository 或覆盖已有文件。替换 `{{MODULE}}`，去掉 .tmpl 后缀。
 - [嵌入文件](../assets/patterns/readonly/internal/repository/resource/sql/source.sql.tmpl) 中的 `{{READ_SQL}}` 必须替换为已审查的单条可嵌套查询，不含末尾分号。按真实投影改写示例中的 group_key、item_count、过滤字段、DTO、排序、校验和同包测试。示例假定分组键唯一、源数据可全部读取。若有权限条件，Service 从可信身份确定范围，并将绑定值传到仓储中的 db.Raw(sourceSQL, args...)，不要拼接输入。
-- 在 app 中以 `repo.NewRepository(db)` → `svc.NewService(repoInstance)` → `handler.NewHandler(serviceInstance, limits, writer)` 装配。按用途重命名 [注册函数](../assets/patterns/readonly/internal/router/v1/resource.go.tmpl) RegisterResource 及调用方。在相应受保护路由组注册 GET，补齐真实 Swagger 注释，验证无多余写路由。不要照搬示例字段、路由或默认权限。
+- 在 app 中以 `repo.NewRepository(db)` → `svc.NewService(repoInstance)` → `handler.NewHandler(serviceInstance, limits, writer)` 装配。按 [Router 生成规则](routing.md) 使用只读 Resource 注册 GET，并通过 V1 入口接入模块。沿用对应的路由保护，补齐真实 Swagger 注释，验证无多余写路由。不要照搬示例字段、路由或默认权限。
 - 参考 [仓储测试](../assets/patterns/readonly/internal/repository/resource/resource_repository_test.go.tmpl) 的 GORM DryRun 检查绑定与计数范围。从真实仓储提取同一个过滤和分页构造方法，在 DryRun 中用 Count 或 Find 读取 Statement.SQL 和 Vars。不要复制查询另测，也不要在 DryRun 调用需要实际游标的 Scan。单引擎只保留对应测试驱动。示例源查询没有绑定参数，增加源过滤时同步断言实际参数与顺序。DryRun 不验证方言能否执行，集成测试另用目标数据库。

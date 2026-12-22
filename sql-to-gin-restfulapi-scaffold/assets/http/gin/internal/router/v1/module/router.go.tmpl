@@ -1,0 +1,11 @@
+package module
+
+import (
+	"github.com/gin-gonic/gin"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+)
+
+func Register(r gin.IRoutes, prefix string, h *handler.Handler, guards ...gin.HandlerFunc) {
+	registerResource(r, prefix+"/{{RESOURCE_PATH}}", h, guards...)
+}

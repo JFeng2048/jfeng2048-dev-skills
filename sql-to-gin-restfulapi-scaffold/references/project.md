@@ -7,7 +7,12 @@ AGENTS.md                                      项目长期约定
 cmd/api/main.go                                启动、信号、退出码
 internal/app/                                  依赖装配、生命周期
 internal/config/                               配置与启动校验
-internal/router/v1/                            注册版本、分组和中间件
+internal/router/router.go                      根入口、全局中间件和各入口装配
+internal/router/swagger.go                     Swagger 文档路由
+internal/router/health.go                      Health Check 路由
+internal/router/v1/router.go                   V1 模块清单和统一注册
+internal/router/v1/<业务>/router.go            模块的 Resource 注册入口
+internal/router/v1/<业务>/<业务>_resource.go   HTTP 方法、路径与 Handler 绑定
 internal/middleware/                           HTTP 入口能力
 internal/handler/v1/<业务>/
     <业务>_handler.go                          HTTP 请求、调用、响应
@@ -38,7 +43,7 @@ deployments/                                   容器化与部署资源
 docs/                                          架构、开发约定、接口和错误码
 ```
 
-只创建有实际用途的文件。一个操作可留在已有文件。再复杂时先在当前包内按行为拆文件，保持对外类型简洁。不要为每张关联表注册路由、创建四套空包或复制同一个结构。
+按 [Router 规则](routing.md) 选择一种 HTTP 实现，按业务目录注册接口。只创建有实际用途的文件。一个操作可留在已有文件。再复杂时先在当前包内按行为拆文件，保持对外类型简洁。不要为每张关联表注册路由、创建四套空包或复制同一个结构。
 
 ## 如何找业务包
 
@@ -56,7 +61,7 @@ docs/                                          架构、开发约定、接口和
 
 ## 依赖和代码边界
 
-- Handler 绑定校验输入，将可信身份和 request.Context() 传给 Service，转换 HTTP 响应。不能调用仓储或数据库。路由只注册 Handler。Service 不接收 gin.Context，不拼 SQL 或传递 `*gorm.DB`。
+- Handler 绑定校验输入，将可信身份和 request.Context() 传给 Service，转换 HTTP 响应。不能调用仓储或数据库。路由只注册 Handler。Service 不接收 gin.Context 或 http.Request，不拼 SQL 或传递 `*gorm.DB`。
 - Service 在自己的 `<业务>_repository.go` 中仅声明需要的方法，通过这些接口使用不同业务的仓储，由 app 注入具体实现。用现有方法实现跨包小接口。若只需要查存在性，就不要依赖完整 CRUD。多仓储协作、复杂校验和跨业务流程仍放 Service，确有独立业务时增加同级业务包。禁止引入循环依赖。
 - Repository 负责实体或聚合的读取与持久化、列表、统计、投影与原生 SQL。接口由 Go 隐式满足，仓储不导入 Service、Handler 或 Gin，不决定业务流程。读取结果与过滤条件用同一个 dto 子包的具名类型。DTO 不反向导入 Handler、Service、Repository。不直接把持久化 Model 返回给客户端。
 - infra 只提供技术能力，数据库选择、池、通用事务执行、技术错误识别留在 infra/database。该包不包含表名、业务仓储、权限或业务码。技术错误结合操作语义在业务侧分类，HTTP 边界映射成响应。现有模块间的通用能力留在 shared，只有语义一致、共享演进且有明确职责时才提取。不要生成 utils、helper、common、base、global 等杂项包，不通过 shared 搬运循环依赖。业务错误和枚举留在业务包。

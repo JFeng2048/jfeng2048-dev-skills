@@ -1,0 +1,23 @@
+package module
+
+import (
+	"net/http"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+)
+
+func registerResource(mux *http.ServeMux, path string, h *handler.Handler, guards ...func(http.Handler) http.Handler) {
+	protect := func(next http.HandlerFunc) http.Handler {
+		var wrapped http.Handler = next
+		for i := len(guards) - 1; i >= 0; i-- {
+			wrapped = guards[i](wrapped)
+		}
+		return wrapped
+	}
+	item := path + "/{" + "{{KEY}}" + "}"
+	mux.Handle("GET "+path, protect(h.List))
+	mux.Handle("POST "+path, protect(h.Create))
+	mux.Handle("GET "+item, protect(h.Detail))
+	mux.Handle("PATCH "+item, protect(h.Update))
+	mux.Handle("DELETE "+item, protect(h.Delete))
+}

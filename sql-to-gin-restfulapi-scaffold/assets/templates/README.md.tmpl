@@ -20,6 +20,12 @@
 
 {{REQUEST_FLOW}}
 
+### Router 目录与扩展
+
+根 Router 组装全局 Middleware、文档、健康检查和 V1。业务模块在 `internal/router/v1/router.go` 注册一次。每个模块从 `router.go` 和一个 `<业务>_resource.go` 开始，新增操作先在已有 Resource 中绑定，出现独立子资源时再拆分。
+
+{{ROUTER_CONTRACT}}
+
 ## 3. 架构设计与设计理念
 
 {{APPLICATION_ARCHITECTURE}}

@@ -1,0 +1,12 @@
+[
+  {"name":"live without dependencies","method":"GET","path":"/health/live","down":true,"status":200,"type":"application/json","code":20000,"state":"ok"},
+  {"name":"ready","method":"GET","path":"/health/ready","probe":true,"status":200,"type":"application/json","code":20000,"state":"ready"},
+  {"name":"unavailable","method":"GET","path":"/health/ready","probe":true,"down":true,"status":503,"type":"application/json","code":50300},
+  {"name":"invalid method","method":"POST","path":"/health/live","status":405,"type":"application/json","code":40500},
+  {"name":"unknown path","method":"GET","path":"/does-not-exist","status":404,"type":"application/json","code":40401},
+  {"name":"swagger UI","method":"GET","path":"/swagger/index.html","swagger":true,"status":200,"type":"text/html"},
+  {"name":"swagger document","method":"GET","path":"/swagger/doc.json","swagger":true,"status":200,"type":"application/json"},
+  {"name":"swagger stylesheet","method":"GET","path":"/swagger/swagger-ui.css","swagger":true,"status":200,"type":"text/css"},
+  {"name":"swagger disabled","method":"GET","path":"/swagger/index.html","status":404,"type":"application/json","code":40401},
+  {"name":"document disabled","method":"GET","path":"/swagger/doc.json","status":404,"type":"application/json","code":40401}
+]

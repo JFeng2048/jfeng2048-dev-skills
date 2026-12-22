@@ -9,6 +9,12 @@
 - 在 internal/service/<业务>/<业务>_repository.go 声明本包实际用到的小接口。具体实现在 internal/repository/<业务>/。业务层不依赖 Gin、GORM 或驱动类型。共同引用的请求、投影和过滤类型放到对应 dto 包，表映射放到 model。app 负责构造和注入。
 - infra 只封装数据库连接池、事务执行、日志等技术能力。shared 只接收语义一致、跨业务共享且职责明确的公共能力。业务规则、枚举和错误留在业务包。禁止用通用工具包掩盖循环依赖。
 
+## Router 维护
+
+- internal/router/router.go 只装配全局 Middleware、Swagger、Health Check 和 V1。文档与探针各自注册在 swagger.go、health.go，保留路径、开关、响应和鉴权。
+- 新模块只在 internal/router/v1/router.go 注册一次。模块目录从 router.go 和一个 <业务>_resource.go 起步。方法与路径只在 Resource 文件绑定到 Handler，有独立扩展需求时再拆。禁止重复版本前缀、空注册文件和额外路由框架。
+- 在根 Router 上回归检查既有 Swagger、探针、JWT、错误响应、业务路由和冲突。中间件的顺序和作用范围不能因目录迁移而改变。
+
 ## 数据访问与交付
 
 - 视图、物化视图和查询结果默认只读。只有已证实唯一且稳定的键才提供详情。不要从投影或外键猜测可写字段、聚合边界或级联策略。

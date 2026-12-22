@@ -1,0 +1,12 @@
+package router
+
+import (
+	"net/http"
+
+	"{{MODULE}}/internal/handler/health"
+)
+
+func registerHealth(mux *http.ServeMux, h *health.Handler) {
+	mux.HandleFunc("GET /health/live", h.Live)
+	mux.HandleFunc("GET /health/ready", h.Ready)
+}

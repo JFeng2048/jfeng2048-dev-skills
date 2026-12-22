@@ -1,0 +1,11 @@
+package module
+
+import (
+	"net/http"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+)
+
+func Register(mux *http.ServeMux, prefix string, h *handler.Handler, guards ...func(http.Handler) http.Handler) {
+	registerResource(mux, prefix+"/{{RESOURCE_PATH}}", h, guards...)
+}

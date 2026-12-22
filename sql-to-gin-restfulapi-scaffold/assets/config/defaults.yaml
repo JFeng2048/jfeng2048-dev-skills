@@ -1,7 +1,7 @@
 # 项目已有约定或用户指定的值优先。auto 表示根据 DDL 和设计文档推导。
 project:
   module: auto
-  http: gin
+  http: gin # gin | nethttp（net/http）
   orm: gorm
   layout: modular_monolith
 architecture:
@@ -21,6 +21,18 @@ database:
   tables: {} # 按 schema.table 覆盖 key、active、deleted、relations、expose
 api:
   prefix: /api/v1
+  routing:
+    root: internal/router
+    version: v1
+    module_entry: router.go
+    resource_file: "{module}_resource.go"
+    split_resources: on_demand
+    preserve_existing: true
+  # 新建项目无既有约定时使用。路径与 api.prefix 相互独立。
+  swagger_path: /swagger/
+  health:
+    live: /health/live
+    ready: /health/ready
   resource: preserve_number_kebab_case
   fields: snake_case
   projections:

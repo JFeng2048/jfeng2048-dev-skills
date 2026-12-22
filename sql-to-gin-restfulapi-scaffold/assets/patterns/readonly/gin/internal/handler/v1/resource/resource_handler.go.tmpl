@@ -22,6 +22,15 @@ func NewHandler(s *service.Service, limits pagination.Limits, w *response.Writer
 	return &Handler{service: s, limits: limits, writer: w}
 }
 
+// List godoc
+// @Summary List the projection
+// @Param page query int false "Page number"
+// @Param page_size query int false "Page size"
+// @Param min_count query int false "Minimum count"
+// @Success 200 {object} response.Response[response.PageData[dto.Row]]
+// @Failure 400 {object} response.Response[any] "40001"
+// @Failure 500 {object} response.Response[any] "50000"
+// @Router /{{RESOURCE_PATH}} [get]
 func (h *Handler) List(c *gin.Context) {
 	q := c.Request.URL.Query()
 	for key := range q {

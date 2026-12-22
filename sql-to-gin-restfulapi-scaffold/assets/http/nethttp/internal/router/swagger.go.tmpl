@@ -1,0 +1,13 @@
+package router
+
+import (
+	"net/http"
+
+	httpSwagger "github.com/swaggo/http-swagger/v2"
+
+	_ "{{MODULE}}/api"
+)
+
+func registerSwagger(mux *http.ServeMux) {
+	mux.Handle("GET /swagger/", httpSwagger.Handler(httpSwagger.URL("doc.json")))
+}

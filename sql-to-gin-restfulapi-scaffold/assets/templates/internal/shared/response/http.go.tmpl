@@ -1,0 +1,26 @@
+package response
+
+import (
+	"encoding/json"
+	"net/http"
+
+	"{{MODULE}}/internal/shared/errcode"
+)
+
+func (w *Writer) WriteHTTP(dst http.ResponseWriter, r *http.Request, code errcode.Code, data any, fields ...Field) {
+	language := r.Header.Get("Accept-Language")
+	id := dst.Header().Get("X-Request-ID")
+	out, locale := w.prepare(language, id, code, data, fields)
+	body, err := json.Marshal(out)
+	if err != nil {
+		out, locale = w.prepare(language, id, errcode.Internal, nil, nil)
+		body, _ = json.Marshal(out)
+	}
+	dst.Header().Set("Content-Language", locale)
+	dst.Header().Add("Vary", "Accept-Language")
+	dst.Header().Set("Content-Type", "application/json; charset=utf-8")
+	dst.WriteHeader(out.Code.Status())
+	if r.Method != http.MethodHead {
+		_, _ = dst.Write(body)
+	}
+}

@@ -1,0 +1,81 @@
+package integration_test
+
+import (
+	"crypto/rand"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"testing"
+	"time"
+
+	"{{MODULE}}/internal/handler/health"
+	handler "{{MODULE}}/internal/handler/v1/module"
+	"{{MODULE}}/internal/middleware"
+	"{{MODULE}}/internal/router"
+	"{{MODULE}}/internal/router/v1"
+	"{{MODULE}}/internal/shared/auth"
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/response"
+)
+
+// A last guard returns before the business handler, so no database is needed.
+func TestProtectedRoute(t *testing.T) {
+	key := make([]byte, 32)
+	rand.Read(key)
+	tokens, err := auth.NewTokens(key, "test", "api", time.Minute)
+	if err != nil {
+		t.Fatal(err)
+	}
+	writer, err := response.New("zh-CN", "en")
+	if err != nil {
+		t.Fatal(err)
+	}
+	token, err := tokens.Issue("tester", "test-id")
+	if err != nil {
+		t.Fatal(err)
+	}
+	global := func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			w.Header().Add("X-Test-Global", "once")
+			next.ServeHTTP(w, r)
+		})
+	}
+	check := func(_ http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			claims, ok := middleware.AccessClaims(r.Context())
+			if !ok || claims.Subject != "tester" {
+				t.Fatal("claims lost")
+			}
+			writer.WriteHTTP(w, r, errcode.OK, nil)
+		})
+	}
+	server := router.New("/custom/v1/", false, writer, &health.Handler{Writer: writer}, v1.Handlers{
+		Module:           new(handler.Handler),
+		ModuleMiddleware: []func(http.Handler) http.Handler{middleware.RequireAccess(tokens, writer), check},
+	}, global)
+	const path = "/custom/v1/{{RESOURCE_PATH}}"
+	for _, tc := range []struct {
+		path, token string
+		code        errcode.Code
+	}{
+		{"/health/live", "", errcode.OK},
+		{path, "", errcode.Unauthorized},
+		{path, "invalid", errcode.InvalidToken},
+		{path, token, errcode.OK},
+		{"/custom/v1/custom/v1/{{RESOURCE_PATH}}", "", errcode.RouteNotFound},
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, tc.path, nil)
+		if tc.token != "" {
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		server.ServeHTTP(rec, req)
+		var result response.Response[any]
+		if err := json.Unmarshal(rec.Body.Bytes(), &result); err != nil {
+			t.Fatal(err)
+		}
+		if rec.Code != tc.code.Status() || result.Code != tc.code || len(rec.Header().Values("X-Test-Global")) != 1 || result.RequestID == "" {
+			t.Fatalf("%s: status %d, body %s", tc.path, rec.Code, rec.Body.String())
+		}
+	}
+}

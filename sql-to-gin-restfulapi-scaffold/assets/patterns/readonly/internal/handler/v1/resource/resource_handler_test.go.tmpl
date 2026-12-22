@@ -8,10 +8,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/gin-gonic/gin"
 	dto "{{MODULE}}/internal/dto/resource"
+	"{{MODULE}}/internal/handler/health"
 	handler "{{MODULE}}/internal/handler/v1/resource"
-	"{{MODULE}}/internal/middleware"
+	"{{MODULE}}/internal/router"
 	"{{MODULE}}/internal/router/v1"
 	service "{{MODULE}}/internal/service/resource"
 	"{{MODULE}}/internal/shared/errcode"
@@ -43,12 +43,9 @@ func TestList(t *testing.T) {
 	for _, tc := range testutil.LoadCases[sample](t, "list.json") {
 		t.Run(tc.Name, func(t *testing.T) {
 			h := handler.NewHandler(service.NewService(stubRepository{fail: tc.Failure}), pagination.Limits{DefaultSize: 20, MaxSize: 100}, w)
-			router := gin.New()
-			router.Use(middleware.RequestID)
-			middleware.Routing(router, w)
-			v1.RegisterResource(router, "/", h)
+			server := router.New("/api/v1", false, w, &health.Handler{Writer: w}, v1.Handlers{Module: h})
 			rec := httptest.NewRecorder()
-			router.ServeHTTP(rec, httptest.NewRequest(tc.Method, tc.Target, nil))
+			server.ServeHTTP(rec, httptest.NewRequest(tc.Method, "/api/v1/{{RESOURCE_PATH}}"+tc.Target, nil))
 			if rec.Code != tc.Status {
 				t.Fatalf("got HTTP %d, want %d", rec.Code, tc.Status)
 			}

@@ -1,0 +1,15 @@
+package response
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"{{MODULE}}/internal/shared/errcode"
+)
+
+// Keep the Gin API and abort semantics for existing handlers and middleware.
+func (w *Writer) Write(c *gin.Context, code errcode.Code, data any, fields ...Field) {
+	out, locale := w.prepare(c.GetHeader("Accept-Language"), c.Writer.Header().Get("X-Request-ID"), code, data, fields)
+	c.Header("Content-Language", locale)
+	c.Writer.Header().Add("Vary", "Accept-Language")
+	c.AbortWithStatusJSON(out.Code.Status(), out)
+}

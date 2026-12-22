@@ -1,0 +1,12 @@
+package router
+
+import (
+	"github.com/gin-gonic/gin"
+
+	"{{MODULE}}/internal/handler/health"
+)
+
+func registerHealth(r *gin.Engine, h *health.Handler) {
+	r.GET("/health/live", gin.WrapF(h.Live))
+	r.GET("/health/ready", gin.WrapF(h.Ready))
+}

@@ -1,0 +1,16 @@
+package module
+
+import (
+	"github.com/gin-gonic/gin"
+
+	handler "{{MODULE}}/internal/handler/v1/module"
+)
+
+func registerResource(r gin.IRoutes, path string, h *handler.Handler, guards ...gin.HandlerFunc) {
+	item := path + "/:{{KEY}}"
+	r.GET(path, append(guards, h.List)...)
+	r.POST(path, append(guards, h.Create)...)
+	r.GET(item, append(guards, h.Detail)...)
+	r.PATCH(item, append(guards, h.Update)...)
+	r.DELETE(item, append(guards, h.Delete)...)
+}

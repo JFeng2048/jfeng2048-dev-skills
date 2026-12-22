@@ -1,0 +1,31 @@
+package health
+
+import (
+	"context"
+	"net/http"
+	"time"
+
+	"{{MODULE}}/internal/shared/errcode"
+	"{{MODULE}}/internal/shared/response"
+)
+
+// New projects only. Existing applications keep their probe handlers and contract.
+type Handler struct {
+	Writer  *response.Writer
+	Timeout time.Duration
+	Check   func(context.Context) error
+}
+
+func (h *Handler) Live(w http.ResponseWriter, r *http.Request) {
+	h.Writer.WriteHTTP(w, r, errcode.OK, map[string]string{"status": "ok"})
+}
+
+func (h *Handler) Ready(w http.ResponseWriter, r *http.Request) {
+	ctx, cancel := context.WithTimeout(r.Context(), h.Timeout)
+	defer cancel()
+	if h.Check == nil || h.Check(ctx) != nil || ctx.Err() != nil {
+		h.Writer.WriteHTTP(w, r, errcode.Unavailable, nil)
+		return
+	}
+	h.Writer.WriteHTTP(w, r, errcode.OK, map[string]string{"status": "ready"})
+}

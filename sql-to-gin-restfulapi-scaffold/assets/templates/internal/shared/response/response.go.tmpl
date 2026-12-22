@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/gin-gonic/gin"
 	"golang.org/x/text/language"
 	"{{MODULE}}/internal/shared/errcode"
 )
@@ -103,13 +102,13 @@ func New(defaultLocale string, others ...string) (*Writer, error) {
 	return w, nil
 }
 
-func (w *Writer) Write(c *gin.Context, code errcode.Code, data any, fields ...Field) {
+func (w *Writer) prepare(languageHeader, requestID string, code errcode.Code, data any, fields []Field) (Response[any], string) {
 	key := strconv.Itoa(int(code))
 	if !w.registered[code] {
 		code, data, fields = errcode.Internal, nil, nil
 		key = strconv.Itoa(int(code))
 	}
-	_, idx := language.MatchStrings(w.matcher, c.GetHeader("Accept-Language"))
+	_, idx := language.MatchStrings(w.matcher, languageHeader)
 	if w.texts[idx][key] == "" {
 		idx = 0
 	}
@@ -117,7 +116,7 @@ func (w *Writer) Write(c *gin.Context, code errcode.Code, data any, fields ...Fi
 		data = nil
 	}
 	out := Response[any]{Code: code, Data: data, Message: w.texts[idx][key],
-		RequestID: c.Writer.Header().Get("X-Request-ID"), Timestamp: time.Now().UnixMilli()}
+		RequestID: requestID, Timestamp: time.Now().UnixMilli()}
 	for _, f := range fields {
 		msg := w.texts[idx]["rule."+f.Rule]
 		if msg == "" {
@@ -128,7 +127,5 @@ func (w *Writer) Write(c *gin.Context, code errcode.Code, data any, fields ...Fi
 		}
 		out.Errors = append(out.Errors, FieldError{f.Name, f.Rule, msg})
 	}
-	c.Header("Content-Language", w.names[idx])
-	c.Writer.Header().Add("Vary", "Accept-Language")
-	c.AbortWithStatusJSON(code.Status(), out)
+	return out, w.names[idx]
 }

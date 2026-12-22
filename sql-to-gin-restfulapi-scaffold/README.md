@@ -6,17 +6,17 @@
 
 新建服务时，开发者往往要重复初始化 Go Module、组织目录、配置数据库连接、注册路由、编写 CRUD 和测试。这个 Skill 把这些工作整理成统一的工程约定和可复用模板。AI Agent 根据实际表结构补齐代码，再通过编译、测试和接口请求验证结果。
 
-默认技术栈为 Go、Gin 和 GORM，支持 MySQL 与 PostgreSQL。可以直接提供建表语句、视图定义或只读查询，无需先运行其他 Skill。
+HTTP 层默认使用 Gin，也可以选择标准库 `net/http`。两种项目共用 GORM、业务分层和数据库约定，支持 MySQL 与 PostgreSQL。可以直接提供建表语句、视图定义或只读查询，无需先运行其他 Skill。
 
-[项目结构](#2-项目结构) · [架构设计](#3-架构设计与设计理念) · [安装与调用](#安装与调用) · [配置说明](#6-配置说明) · [职责边界](#7-职责边界与限制)
+[项目结构](#2-项目结构) · [架构设计](#3-架构设计与设计理念) · [Router 约定](#router-目录与扩展约定) · [安装与调用](#安装与调用) · [配置说明](#6-配置说明) · [职责边界](#7-职责边界与限制)
 
 ## 2. 项目结构
 
-下面展示 **AI Agent 根据本 Skill 生成并验证的 Gin 项目目录**。输入为 PostgreSQL 的 `item` 表和 `category_totals` 视图。`item` 支持 CRUD、按分类筛选和软删除。`overview` 从视图读取各分类的记录数，只开放 GET。两者复用同一个数据库连接池。
+下面以 Gin 项目为例展示目录。换用 `net/http` 时，Router 的路径与职责相同。输入为 PostgreSQL 的 `item` 表和 `category_totals` 视图。`item` 支持 CRUD、按分类筛选和软删除。`overview` 从视图读取各分类的记录数，只开放 GET。两者复用同一个数据库连接池。
 
 ### 2.1 生成后的完整目录树
 
-这棵树逐项列出该示例的 88 个文件。新项目根目录的 [README 模板](assets/templates/README.md.tmpl) 要求 Agent 按实际生成的文件重新整理目录树。`catalog/` 是应用根目录。生成其他项目时，业务名、字段、API 路径和文件数量随 SQL 与配置变化。
+新项目根目录的 [README 模板](assets/templates/README.md.tmpl) 要求 Agent 按实际生成的文件重新整理目录树。`catalog/` 是应用根目录。生成其他项目时，业务名、字段、API 路径和文件数量随 SQL 与配置变化。
 
 - **默认**　未标记的条目展示该示例的基础结构，业务文件只在存在对应资源时生成。
 - **[按需]**　由 SQL 特征、业务归属或代码复杂度决定。例如没有独立报表时，无需生成 `overview` 包。
@@ -48,12 +48,18 @@ catalog/
 │   │   ├── http.go                          # 定义监听地址、请求超时和关闭时限
 │   │   ├── database.go                      # 定义驱动、DSN、连接池大小和探活时间
 │   │   └── api.go                           # 定义路由前缀、分页大小和 Swagger UI 开关
-│   ├── router/                              # 注册路由与中间件
-│   │   ├── router.go                        # 创建 Gin Engine，挂载中间件和版本组
-│   │   ├── swagger.go                       # [可选] 按环境挂载 Swagger UI
-│   │   └── v1/                              # API v1 路由
-│   │       ├── item.go                      # 注册 item 的创建、详情、列表、修改和删除
-│   │       └── overview.go                  # [按需] 仅注册 GET /overview
+│   ├── router/                              # Gin 和 net/http 采用相同结构
+│   │   ├── router.go                        # 创建 Router，挂载全局 Middleware 和三个注册入口
+│   │   ├── swagger.go                       # 按环境与开关注册 Swagger UI、文档及静态资源
+│   │   ├── health.go                        # 保留存活、就绪等探针路径和行为
+│   │   └── v1/                              # V1 业务路由
+│   │       ├── router.go                    # 统一调用各模块的 Register
+│   │       ├── item/                         # 可写业务模块
+│   │       │   ├── router.go                # 组合资源路径和模块 Middleware
+│   │       │   └── item_resource.go         # 当前模块的 HTTP 方法、路径和 Handler 绑定
+│   │       └── overview/                    # [按需] 独立报表模块
+│   │           ├── router.go                # 注册概览资源
+│   │           └── overview_resource.go     # 仅绑定 GET /overview
 │   ├── middleware/                          # HTTP 请求链
 │   │   ├── http.go                          # 请求 ID、404/405、请求体上限和可选令牌校验
 │   │   ├── access_log.go                    # 记录请求 ID、路由和 HTTP 状态
@@ -62,6 +68,8 @@ catalog/
 │   │   └── testdata/                        # 中间件测试输入
 │   │       └── jwt.json                     # [可选] JWT 校验用例
 │   ├── handler/                             # HTTP 请求与响应
+│   │   ├── health/
+│   │   │   └── health_handler.go            # 执行存活与限时依赖检查
 │   │   └── v1/                              # 与 Router 的版本对应
 │   │       ├── item/                        # 可写资源
 │   │       │   ├── item_handler.go          # 绑定路径、请求体和查询参数，调用 Service
@@ -131,6 +139,8 @@ catalog/
 │       │       └── patch.json               # 未传、清空、false 和类型错误
 │       └── response/                        # 统一 JSON 响应
 │           ├── response.go                  # 响应结构、分页结果与语言选择
+│           ├── http.go                      # 标准库响应写入，探针也可复用
+│           ├── gin.go                       # 仅 Gin 项目需要的响应适配
 │           ├── response_test.go             # 验证业务码、语言和请求 ID
 │           ├── locales/                     # 嵌入应用的消息字典
 │           │   ├── zh-CN.json               # 简体中文提示
@@ -152,6 +162,11 @@ catalog/
 │   ├── swagger.json                         # 供 API 工具导入
 │   └── swagger.yaml                         # 供开发者阅读和比较
 ├── test/                                    # 跨包测试支持
+│   ├── integration/
+│   │   ├── router_test.go                   # 根入口、探针、Swagger 与错误响应
+│   │   ├── protected_test.go                # 全局 Middleware 和模块 JWT 作用范围
+│   │   └── testdata/
+│   │       └── router.json                  # 现有路由契约和开关用例
 │   └── testutil/                            # 通用测试工具
 │       ├── loader.go                        # 读取调用方测试包下的 testdata
 │       └── loader_test.go                   # 拒绝空用例、未知字段和尾随内容
@@ -172,7 +187,13 @@ catalog/
 **追踪一次请求，从路由开始。** 例如 `GET /api/v1/item?category=a&page=1&page_size=20` 会经过以下文件。路径相对 `internal/`。
 
 ```text
-router/v1/item.go                  匹配 GET /item
+router/router.go                     装配全局 Middleware 和 V1
+    ↓
+router/v1/router.go                  注册 item 模块
+    ↓
+router/v1/item/router.go             拼接模块路径 /api/v1/item
+    ↓
+router/v1/item/item_resource.go       绑定 GET 到 Handler.List
     ↓
 handler/v1/item/item_handler.go     绑定分类、页码和每页数量
     ↓
@@ -182,7 +203,7 @@ repository/item/item_query.go      用同一过滤条件查询总数和当前页
     └─ 结果类型在 dto/item/item_response.go 中定义
 ```
 
-结果沿调用链返回，Handler 用 `shared/response/response.go` 输出列表、分页信息和请求 ID。
+结果沿调用链返回，Handler 通过 `shared/response` 输出列表、分页信息和请求 ID。
 
 **修改配置时，区分这四个位置。**
 
@@ -192,6 +213,44 @@ repository/item/item_query.go      用同一过滤条件查询总数和当前页
 | `configs/` | `config.dev.yaml` | 调整某个运行环境的非敏感值 |
 | `internal/infra/database/` | `database.go` | 将配置应用到驱动、连接池和连接检查 |
 | `database/schema/` | `postgresql/schema.sql` | 维护数据库对象定义 |
+
+### Router 目录与扩展约定
+
+每个项目只选用一种 HTTP 框架。以 user 模块为例，从外到内依次注册，路由文件只绑定处理方法，参数解析和业务操作仍在 Handler 和 Service。
+
+```text
+internal/router/
+├── router.go
+├── swagger.go
+├── health.go
+└── v1/
+    ├── router.go
+    └── user/
+        ├── router.go
+        └── user_resource.go
+```
+
+| 文件 | 职责 |
+| --- | --- |
+| `router/router.go` | 初始化 Gin Engine 或 http.ServeMux，组装全局 Middleware、Swagger、Health Check 和 V1。应用把最终结果交给 http.Server |
+| `router/swagger.go` | 保留 Swagger 开关、环境限制、访问路径及保护策略。默认 UI 为 `/swagger/index.html`，文档为 `/swagger/doc.json` |
+| `router/health.go` | 只注册探针并调用 Health Handler。保留已有探针的路径、返回格式、状态码和依赖检查 |
+| `router/v1/router.go` | 持有各模块的 Handler，逐个调用注册入口。这里不定义具体业务 URL |
+| `router/v1/user/router.go` | 接收版本前缀及模块 Middleware，调用当前模块的 Resource 注册函数 |
+| `router/v1/user/user_resource.go` | 声明 HTTP 方法、路径与 Handler 的对应关系。CRUD 和已有的关联读取可以放在同一个文件 |
+
+**新增模块**时，在 app 装配 Handler，在 V1 入口添加一次模块注册。模块目录初始只有 `router.go` 和一个 `<业务>_resource.go`。给现有模块新增接口时先修改当前 Resource 文件。只有出现独立的子资源后才拆分，拆分后仍从该模块的 `router.go` 汇总。不要在 Handler、根入口或旧的扁平文件中重复注册。
+
+**框架选择**在生成时完成。Gin 使用 `gin.IRoutes` 和 `c.Param("id")`，原生实现使用 `http.ServeMux` 的方法模式和 `r.PathValue("id")`。例如同一个详情接口可以分别注册成 `GET /api/v1/user/:id` 和 `GET /api/v1/user/{id}`，客户端请求均为 `GET /api/v1/user/42`。版本前缀只拼一次，探针与 Swagger 独立于该前缀。两种实现均无需额外路由框架。
+
+**兼容已有项目**时先记录旧路由清单和 Middleware 顺序，再迁移绑定。已有路径优先。没有探针约定的新项目才采用以下默认值。
+
+| 请求 | 正常行为 | 失败行为 |
+| --- | --- | --- |
+| `GET /health/live` | HTTP 200，业务码 20000，`data.status=ok` | 不访问数据库，避免把外部依赖故障误判为进程退出 |
+| `GET /health/ready` | HTTP 200，业务码 20000，`data.status=ready` | 必要依赖缺失、超时或检查失败，返回 HTTP 503 和 50300，不暴露内部错误 |
+
+详细模板和替换规则见 [Router 生成与迁移](references/routing.md)。回归测试通过实际根入口检查全局请求 ID、JWT、文档开关、探针、只读方法、404、405 与 Allow。
 
 ### 2.3 默认内容与扩展方式
 
@@ -249,14 +308,18 @@ project/
 │   │       ├── load.json                    # 环境选择、变量覆盖与错误期望
 │   │       ├── config.yaml                  # 测试专用基础配置
 │   │       └── config.test.yaml             # 测试专用环境覆盖项
-│   ├── router/                              # HTTP 入口和路由装配
-│   │   ├── router.go                        # 创建 Gin 引擎，注册全局中间件、健康检查与版本组
-│   │   ├── health.go                        # 注册存活和就绪端点，绑定探活 Handler
-│   │   ├── swagger.go                       # [选] 按环境和权限挂载 Swagger UI
-│   │   └── v1/                              # 第一版业务路由
-│   │       ├── register.go                  # 统一注册各业务路由组与鉴权策略
-│   │       ├── user.go                      # 绑定用户 CRUD、列表及用户订单查询
-│   │       └── overview.go                  # 绑定只读概览 GET，不注册写入方法
+│   ├── router/                              # Gin 和 net/http 采用相同结构
+│   │   ├── router.go                        # 创建 Router，挂载全局 Middleware 和三个注册入口
+│   │   ├── swagger.go                       # 按环境与开关注册 Swagger UI、文档及静态资源
+│   │   ├── health.go                        # 保留存活、就绪等探针路径和行为
+│   │   └── v1/                              # V1 业务路由
+│   │       ├── router.go                    # 统一调用各模块的 Register
+│   │       ├── user/                         # 可写业务模块
+│   │       │   ├── router.go                # 组合资源路径和模块 Middleware
+│   │       │   └── user_resource.go         # 当前模块的 HTTP 方法、路径和 Handler 绑定
+│   │       └── overview/                    # [按需] 独立报表模块
+│   │           ├── router.go                # 注册概览资源
+│   │           └── overview_resource.go     # 仅绑定 GET /overview
 │   ├── middleware/                          # 请求进入业务前后的通用处理
 │   │   ├── http.go                          # RequestID、Routing、RequireAccess 和 MaxBody
 │   │   ├── http_test.go                     # 验证缺少令牌、过期、错误受众和正常访问
@@ -376,6 +439,8 @@ project/
 │       │       └── patch.json               # 未传、清空、布尔零值和错误类型
 │       └── response/                        # 统一 HTTP 响应
 │           ├── response.go                  # 响应结构、分页结果、语言协商与 JSON 输出
+│           ├── http.go                      # 标准库响应写入，探针也可复用
+│           ├── gin.go                       # 仅 Gin 项目需要的响应适配
 │           ├── response_test.go             # 验证响应码、翻译、请求 ID 和空列表
 │           ├── locales/                     # 通过 go:embed 随程序发布的消息字典
 │           │   ├── zh-CN.json               # 简体中文业务提示和字段校验提示
@@ -422,9 +487,12 @@ project/
 │   │   └── postgresql/                      # PostgreSQL 测试数据
 │   │       └── seed.sql                     # 与 MySQL 用例语义一致的测试记录
 │   ├── integration/                         # [选] 使用目标引擎验证跨包数据行为
+│   │   ├── router_test.go                   # 根路由与探针回归
+│   │   ├── protected_test.go                # 模块鉴权与全局中间件
 │   │   ├── transaction_test.go              # 多表写入、事务内回读和失败回滚
 │   │   ├── overview_test.go                 # 视图过滤、聚合计数和分页顺序
 │   │   └── testdata/                        # 集成测试场景
+│   │       ├── router.json                  # HTTP 状态、响应、Swagger 开关
 │   │       ├── transaction.json             # 成功与中途失败的步骤及数据库预期
 │   │       └── overview.json                # 多组源行与期望的结果行
 │   └── e2e/                                 # [选] 从 HTTP 入口验证完整业务路径
@@ -453,7 +521,7 @@ project/
 | 2 | `internal/app/app.go` | 应用拥有哪些资源，谁负责启动、关闭和释放它们 |
 | 3 | `internal/app/bootstrap.go` | 先调用 `config` 加载并校验配置，再初始化日志、数据库和已启用的依赖。后续初始化失败时释放已打开的资源 |
 | 4 | `internal/app/providers.go` | 用数据库句柄构造 Repository，将其注入 Service，再将 Service 注入 Handler。需要跨仓储事务时，在这里绑定同一事务下的仓储构造函数 |
-| 5 | `internal/router/router.go` 和 `internal/router/v1/register.go` | 注册全局中间件、健康检查、API 版本组，再由各业务路由文件绑定 Handler 方法 |
+| 5 | `internal/router/router.go` 和 `internal/router/v1/router.go` | 注册全局中间件、健康检查、V1 模块，再由各模块的 Resource 文件绑定 Handler 方法 |
 | 6 | `internal/app/server.go` | 将路由引擎交给 HTTP Server，应用监听地址和超时。必要依赖就绪后才对外提供服务 |
 | 7 | `internal/app/shutdown.go` | 收到退出信号后停止接收新请求，限时等待在途请求，关闭缓存和数据库，最后刷新日志 |
 
@@ -463,7 +531,7 @@ project/
 
 ```text
 GET /api/v1/user/42/orders?page=2&page_size=20
-  → router/v1/user.go                  匹配路径，应用路由组的认证策略
+  → router/v1/user/user_resource.go    匹配路径，应用模块或操作的认证策略
   → handler/v1/user/user_order.go       解析用户键、页码和每页数量
   → service/user/user_order.go          确认调用者可查看该用户的订单
     └─ 接口声明见 service/user/user_repository.go
@@ -480,7 +548,7 @@ GET /api/v1/user/42/orders?page=2&page_size=20
 | 改开发环境端口 | `configs/config.dev.yaml` 的 `http.address` | 变量覆盖、容器端口和反向代理 |
 | 新增一个数据库连接参数 | `internal/config/database.go` | `loader.go`、`validate.go`、`providers.go`、`infra/database/database.go` 和配置用例 |
 | 给用户列表新增过滤条件 | `internal/dto/user/user_filter.go` | Handler 校验、Service 允许范围、Repository 列表与计数、Swagger 和三层测试 |
-| 给用户详情增加订单查询 | `internal/router/v1/user.go` 和 `internal/handler/v1/user/` | `service/user/user_repository.go` 声明方法，`repository/user/user_order.go` 实现查询 |
+| 给用户详情增加订单查询 | `internal/router/v1/user/user_resource.go` 和 `internal/handler/v1/user/` | `service/user/user_repository.go` 声明方法，`repository/user/user_order.go` 实现查询 |
 | 修改独立报表的分组口径 | `internal/repository/overview/sql/source.sql` | 投影别名、`overview_response.go`、关联数据可见性、总数和稳定排序 |
 | 修改公共错误提示 | `internal/shared/response/locales/` 下的中英文字典 | 若新增业务码，同步 `errcode/code.go`、响应测试、接口文档和 `docs/error-codes.md` |
 | 增加一张表或视图 | `database/schema/` 或现有 `database/migrations/` | 先确认迁移策略，再按业务归属决定是否需要 Model、接口和测试 |
@@ -500,7 +568,7 @@ GET /api/v1/user/42/orders?page=2&page_size=20
 | 层 | 负责 | 边界 |
 | --- | --- | --- |
 | Handler | 解析 HTTP 请求、绑定并校验输入、调用 Service、写入响应 | 不直接访问数据库 |
-| Service | 表达业务操作、协调依赖、定义仓储接口和事务边界 | 不编写 SQL，不依赖 Gin Context 或 GORM 句柄 |
+| Service | 表达业务操作、协调依赖、定义仓储接口和事务边界 | 不编写 SQL，不依赖 框架请求对象或 GORM 句柄 |
 | Repository | CRUD、关联读写、条件查询、统计、聚合持久化和参数化原生 SQL | 不反向依赖 Service 或 Handler |
 
 业务可在包内按职责拆文件。没有独立职责时不创建空目录、空接口、转发层或额外的 UseCase、Query 层。
@@ -532,7 +600,7 @@ Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [�
 | --- | --- |
 | SQL 分析 | 识别方言、主键和组合键、默认值、可空性、唯一约束、外键、软删除字段及视图投影 |
 | Go Module 初始化 | 建立 `go.mod`、`go.sum`、启动入口、依赖装配、配置、`AGENTS.md` 和项目说明 |
-| Gin 与 GORM | 初始化 Router、中间件、数据库驱动、连接池、请求上下文和服务生命周期 |
+| Gin 或 net/http 与 GORM | 初始化 Router、中间件、数据库驱动、连接池、请求上下文和服务生命周期 |
 | 代码生成 | 为实际资源生成 Model、DTO、Handler、Service、Repository 和 Router，按需组织跨表查询 |
 | API 基础能力 | CRUD、条件分页、排序白名单、PATCH 三态字段、统一 JSON 响应、五位业务码和多语言提示 |
 | 视图和原生 SQL | 支持数据库视图、物化视图、CTE、UNION 和窗口查询。默认只读，只有可靠唯一键才生成详情 |
@@ -547,7 +615,7 @@ Service 决定哪些操作必须一起成功或失败，Infrastructure 提供 [�
 2. **分析结构**。合并同一方言下的相关定义，区分可写实体和只读投影，识别键、约束、可见范围和业务包归属。无法从 SQL 确定的业务规则列为待确认项。
 3. **解析配置**。结合用户指定的技术选型、目标项目已有约定和 Skill 默认值，确定 Go Module、驱动、路由前缀、功能开关及测试布局。
 4. **生成工程**。选择所需模板，替换模块路径和业务名，补齐具体实现并注册 Router。按配置生成 Swagger、测试数据和启动文档。
-5. **验证结果**。运行 `gofmt`、`go mod tidy`、`go vet ./...`、`go test ./...` 和 `go build ./...`。核对生成的路由与读写范围，说明实际完成的验证和仍需准备的环境。
+5. **验证结果**。运行 `gofmt`、`go mod tidy`、`go vet ./...`、`go test ./...` 和 `go build ./...`，在含 main.go 的入口目录执行 `go build ./`。核对生成的路由与读写范围，说明实际完成的验证和仍需准备的环境。
 
 生成项目的 README 记录本次实际输出、运行配置、启动命令和验证状态。目录树依据最终文件清单整理，关闭的功能不列为已提供。已有 README 保留人工说明。验收要求见 [测试与文档](references/verification.md)。
 
@@ -589,6 +657,8 @@ $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 views.sql，
 保留生产代码与测试数据的边界，生成 Swagger，并运行基础验证。
 ```
 
+需要原生 HTTP 时，在请求中指定“使用 Go 1.27 和 net/http，按模块生成 Router，保留已有的 Swagger、Health Check、JWT 和响应协议”。选择标准库路由不改变数据访问方式。
+
 ## 6. 配置说明
 
 ### 6.1 生成选项
@@ -598,7 +668,14 @@ $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 views.sql，
 | 配置项 | 默认值 | 作用 |
 | --- | --- | --- |
 | `project.module` | `auto` | 从项目或用户指定的 Go Module 路径确定 |
-| `project.http` / `project.orm` | `gin` / `gorm` | Web 框架和数据访问工具 |
+| `project.http` | `gin` | 生成 Gin 或 `nethttp`（标准库 net/http）项目，已有项目沿用原框架 |
+| `project.orm` | `gorm` | 数据访问工具 |
+| `api.routing.root` / `api.routing.version` | `internal/router` / `v1` | 路由目录和版本入口 |
+| `api.routing.module_entry` / `api.routing.resource_file` | `router.go` / `{module}_resource.go` | 每个模块初始生成的两个文件 |
+| `api.routing.split_resources` | `on_demand` | 需要独立子资源时才拆分 |
+| `api.routing.preserve_existing` | `true` | 沿用已有的路径、响应及中间件行为 |
+| `api.swagger_path` | `/swagger/` | 新项目的文档挂载前缀 |
+| `api.health.live` / `api.health.ready` | `/health/live` / `/health/ready` | 无既有约定时的探针路径 |
 | `project.layout` | `modular_monolith` | 模块化单体 |
 | `architecture.group_by` | `business` | 按业务能力组织每层的包 |
 | `architecture.repository_interfaces` | `consumer_service` | Service 声明消费方接口 |
@@ -654,7 +731,7 @@ database:
 | `api.go` | `prefix`、`page_size`、`max_page_size`、`default_language`、`languages`、`swagger_ui` | 路由、分页器、响应器与文档入口分别消费。默认页大小为正且不超过上限，默认语言有完整字典 |
 | `auth.go` | `issuer`、`audience`、`access_ttl`、`JWT_SECRET` | 启用 JWT 时检查签发方、受众、密钥与期限。缺少必要配置时拒绝启动受保护服务 |
 | `cache.go` | `address`、`CACHE_PASSWORD`、`timeout` | 仅在启用缓存时构造客户端。按应用是否依赖缓存决定就绪检查策略 |
-| `middleware.go` | `trusted_proxies`、`allowed_origins`、`rate_limit` | 全局或路由组中间件使用。按实际部署配置可信代理、跨域来源和限流范围 |
+| `middleware.go` | `trusted_proxies`、`allowed_origins`、`rate_limit` | 全局或模块中间件使用。按实际部署配置可信代理、跨域来源和限流范围 |
 
 上表列出可用的配置拆分方式，具体类型和字段以目标项目的 `internal/config/` 为准。示例中日志级别、中间件和 JWT 配置没有拆成单独文件。
 

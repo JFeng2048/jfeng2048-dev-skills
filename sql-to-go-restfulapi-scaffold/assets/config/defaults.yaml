@@ -1,9 +1,9 @@
-# 项目已有约定或用户指定的值优先。auto 表示根据 DDL 和设计文档推导。
+# 用户指定的值优先。auto 表示根据 DDL 和设计文档推导。
 project:
   module: auto
   go_version: "1.27"
   http: nethttp # nethttp（net/http） | gin
-  data_access: sqlc # sqlc | gorm，兼容旧 project.orm
+  data_access: sqlc # sqlc | gorm
   layout: modular_monolith
   logger: zerolog
 logging:
@@ -21,7 +21,7 @@ architecture:
   agents_md: true
 database:
   dialect: auto
-  migrations: goose # goose | none，已有项目沿用原方案
+  migrations: goose # goose | none
   table_prefix: ""
   soft_delete: auto
   relationships: auto
@@ -34,8 +34,7 @@ api:
     module_entry: router.go
     resource_file: "{module}_resource.go"
     split_resources: on_demand
-    preserve_existing: true
-  # 新建项目无既有约定时使用。路径与 api.prefix 相互独立。
+  # 文档和探针路径独立于 api.prefix。
   swagger_path: /swagger/
   health:
     live: /health/live

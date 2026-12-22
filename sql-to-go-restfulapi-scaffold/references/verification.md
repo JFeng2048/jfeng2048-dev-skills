@@ -4,7 +4,7 @@
 
 测试代码放在被测包的目录内，JSON 紧邻测试文件放在本包的 testdata/。公共 [加载器](../assets/templates/test/testutil/loader.go.tmpl) 在 test/testutil/，以 go test 运行时的包工作目录为起点。例如 internal/service/<业务>/<业务>_service_test.go 通过 `testutil.LoadCases[Case](t, "list.json")` 读取 internal/service/<业务>/testdata/list.json。不同层可以有同名文件，互不共享。禁止从仓库根目录推算路径、调用 chdir 或把所有测试数据嵌入二进制。手写的嵌入 SQL 与测试夹具分开。sqlc 的查询由生成代码持有。
 
-- 每个动作文件为非空 JSON 数组，按场景建具名类型并逐条 t.Run。文件缺失、未知字段、空数组、尾随 JSON 应失败。跨用例不共享可变模拟状态。改用 test_data 等目录时同步修改加载器与所有用例。迁移旧集中式项目先查调用方，逐包迁移测试、路径和用例，确认无剩余引用后再移除旧入口。
+- 每个动作文件为非空 JSON 数组，按场景建具名类型并逐条 t.Run。文件缺失、未知字段、空数组、尾随 JSON 应失败。跨用例不共享可变模拟状态。改用 test_data 等目录时同步修改加载器与所有用例。
 - Handler 测试通过 httptest 验证输入、路由、HTTP 状态、独立业务码、请求 ID、国际化、分页和错误响应。参考 [响应测试](../assets/templates/internal/shared/response/response_test.go.tmpl)。Service 测试通过本包接口注入替身，断言业务决策、参数、调用顺序和失败时不写入。Repository 测试关注实际过滤、绑定、扫描与持久化。
 - 跨包场景放 test/integration/testdata/ 或 test/e2e/testdata/，若按子包拆测试则用该子包的 testdata/。公共建库和种子夹具按引擎放 test/fixtures/，不得包含真实用户资料和凭据。通过测试专用工具加载夹具，不让业务二进制依赖测试模块。
 - 对视图和复杂 SQL 验证无写路由、无不可靠详情键、软删除与租户过滤发生在聚合前、关联缺失、空集非 null、越界页保留 total、重复排序值稳定、投影非零字段正确，以及 count 和 data 使用相同绑定。若有物化视图，验证读取不会触发刷新。
@@ -30,8 +30,8 @@
 
 ## Router 回归
 
-- 先盘点真实路由和 Middleware，迁移后比较 HTTP 方法、路径、参数、鉴权、响应体和状态。对新增模块再次运行生成，检查只有一个模块注册调用。禁止同时保留旧入口注册和新入口注册。通过实际构建 Router 检测冲突，不捕获并忽略注册异常。
-- 运行 [根路由测试](../assets/templates/test/integration/router_test.go.tmpl) 及 [数据文件](../assets/templates/test/integration/testdata/router.json)。已有项目先按原契约适配测试。覆盖 Swagger UI、JSON、静态资源、禁用状态，以及依赖正常、故障和存活不依赖数据库。测试必须经过实际根入口，不能在测试中手工复制路由表。
+- 按路由清单核对 HTTP 方法、路径、参数、鉴权、响应体和状态。对新增模块再次运行生成，检查只有一个模块注册调用。通过实际构建 Router 检测冲突，不捕获并忽略注册异常。
+- 运行 [根路由测试](../assets/templates/test/integration/router_test.go.tmpl) 及 [数据文件](../assets/templates/test/integration/testdata/router.json)。覆盖 Swagger UI、JSON、静态资源、禁用状态，以及依赖正常、故障和存活不依赖数据库。测试必须经过实际根入口，不能在测试中手工复制路由表。
 - 根据所选框架适配 [Gin 模块保护测试](../assets/http/gin/test/integration/protected_test.go.tmpl) 或 [标准库模块保护测试](../assets/http/nethttp/test/integration/protected_test.go.tmpl)。选取实际注册的读取路径，验证请求 ID、一次全局处理、JWT 拒绝与放行、公开探针、错误国际化、404、405 和 Allow。JWT 关闭时只去除相应依赖及专用测试，保留已有保护策略。分别测试 CRUD 路径参数与只读操作，避免两种框架对同一业务生成不同 URL。
 - 执行 gofmt、go vet ./...、go test ./...、go build ./...。根目录有 Go 入口时额外执行 go build ./。仅有 cmd/api 入口时在入口目录执行 go build ./，输出不要覆盖已有文件。net/http 工程检查依赖树中没有 Gin 或 Chi。
 

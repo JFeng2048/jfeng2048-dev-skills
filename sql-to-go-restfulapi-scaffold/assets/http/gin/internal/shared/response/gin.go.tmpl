@@ -6,7 +6,6 @@ import (
 	"{{MODULE}}/internal/shared/errcode"
 )
 
-// Keep the Gin API and abort semantics for existing handlers and middleware.
 func (w *Writer) Write(c *gin.Context, code errcode.Code, data any, fields ...Field) {
 	out, locale := w.prepare(c.GetHeader("Accept-Language"), c.Writer.Header().Get("X-Request-ID"), code, data, fields)
 	c.Header("Content-Language", locale)

@@ -2,7 +2,7 @@
 
 ## 先确定输入和工具
 
-只在选择 sqlc 时执行。新项目默认 Go 1.27、sqlc v1.31.1、`database/sql`。已有项目复用 sqlc.yaml、生成包、驱动和已锁定版本。检查 `sqlc version`，缺少 CLI 时可将官方发行包校验后解压到临时目录，或用 `go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1` 安装至临时 GOBIN。记录实际版本。CLI 是开发工具，不加入应用运行时依赖。使用本地分析，不上传 SQL、配置或凭据。
+只在选择 sqlc 时执行。新项目默认 Go 1.27、sqlc v1.31.1、`database/sql`。检查 `sqlc version`，缺少 CLI 时可将官方发行包校验后解压到临时目录，或用 `go install github.com/sqlc-dev/sqlc/cmd/sqlc@v1.31.1` 安装至临时 GOBIN。记录实际版本。CLI 是开发工具，不加入应用运行时依赖。使用本地分析，不上传 SQL、配置或凭据。
 
 1. 先依 [数据库语义](schema.md) 和 [只读查询](queries.md) 确认目标方言、对象、读写权限和业务包。按 [迁移规则](migrations.md) 选择结构来源。新建项目的 schema 默认指向 `database/migrations/<方言>/`，使用 Goose 的 Up 段。关闭迁移时按实际结构文件覆盖此路径。按文件名字典序保证先表后视图，避免重复加载全量快照与迁移。不要包含种子数据或业务查询，不执行用户 DDL。
 2. 将 [配置模板](../assets/data/sqlc/sqlc.yaml.tmpl) 渲染到项目根 sqlc.yaml。每个有查询的业务在 queries 下列一次实际目录，替换 {{BUSINESS}}。生成后对照 sqlc.yaml 确认 queries 指向 `internal/repository/<业务>/sql/`，out 为 `internal/repository/dbgen`。同一个输出包内 SQL 文件基名、查询方法名和 Go 类型名不能碰撞。使用业务名限定，例如 `<业务>.sql` 和 `<业务>_query.sql`。查询文件只包含已命名的静态语句。
@@ -37,4 +37,4 @@
 
 ## 验收与后续修改
 
-将各仓储测试写到对应业务包的 <业务>_repository_test.go 和同级 testdata/。用 [真实库测试](../assets/data/sqlc/patterns/crud/resource_repository_test.go.tmpl) 和 [用例](../assets/data/sqlc/patterns/crud/testdata/write.json) 适配目标表。只读仓储适配 [投影测试](../assets/data/sqlc/patterns/readonly/resource_repository_test.go.tmpl) 和 [分页用例](../assets/data/sqlc/patterns/readonly/testdata/list.json)，直接调用 List 检查绑定、投影和总数。[示例种子](../assets/data/sqlc/patterns/readonly/seed.sql.tmpl) 对应按 label 统计有效记录的视图，按实际表和约束调整后放 test/fixtures/<方言>/，只在隔离测试库准备阶段加载一次，禁止放入 sqlc 的 queries 或 schema。运行 [验证清单](verification.md)。保留 sqlc.yaml、schema、业务 SQL 与生成文件，在应用 README 和 AGENTS.md 记录所选驱动、工具版本、来源路径、生成命令和禁止手改的范围。已有项目遵循原产物跟踪约定。删除或更名查询后，对照新生成清单处理仅属于本次变更的遗留文件，不得清空包含手写代码的目录。
+将各仓储测试写到对应业务包的 <业务>_repository_test.go 和同级 testdata/。用 [真实库测试](../assets/data/sqlc/patterns/crud/resource_repository_test.go.tmpl) 和 [用例](../assets/data/sqlc/patterns/crud/testdata/write.json) 适配目标表。只读仓储适配 [投影测试](../assets/data/sqlc/patterns/readonly/resource_repository_test.go.tmpl) 和 [分页用例](../assets/data/sqlc/patterns/readonly/testdata/list.json)，直接调用 List 检查绑定、投影和总数。[示例种子](../assets/data/sqlc/patterns/readonly/seed.sql.tmpl) 对应按 label 统计有效记录的视图，按实际表和约束调整后放 test/fixtures/<方言>/，只在隔离测试库准备阶段加载一次，禁止放入 sqlc 的 queries 或 schema。运行 [验证清单](verification.md)。保留 sqlc.yaml、schema、业务 SQL 与生成文件，在应用 README 和 AGENTS.md 记录所选驱动、工具版本、来源路径、生成命令和禁止手改的范围。删除或更名查询后，对照新生成清单处理仅属于本次变更的遗留文件，不得清空包含手写代码的目录。

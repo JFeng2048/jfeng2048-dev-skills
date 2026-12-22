@@ -6,12 +6,12 @@
 
 新建服务时，开发者往往要重复初始化 Go Module、组织目录、配置数据库连接、注册路由、编写 CRUD 和测试。这个 Skill 把这些工作整理成统一的工程约定和可复用模板。AI Agent 根据实际表结构补齐代码，再通过编译、测试和接口请求验证结果。
 
-新项目默认使用 **Go 1.27、标准库 net/http、sqlc、Zerolog 和 Goose**。HTTP 和数据访问可以分别指定，四种组合都支持 MySQL 与 PostgreSQL。已有项目沿用原技术栈。
+新项目默认使用 **Go 1.27、标准库 net/http、sqlc、Zerolog 和 Goose**。HTTP 和数据访问可以分别指定，四种组合都支持 MySQL 与 PostgreSQL。
 
 | HTTP | sqlc | GORM |
 | --- | --- | --- |
 | `nethttp` | 默认，ServeMux + 生成的类型化 SQL | ServeMux + GORM |
-| `gin` | Gin + 生成的类型化 SQL | 兼容原 Gin + GORM 项目 |
+| `gin` | Gin + 生成的类型化 SQL | Gin + GORM |
 
 可以直接提供建表语句、视图定义或只读查询，无需先运行其他 Skill。
 
@@ -80,7 +80,7 @@ catalog/
 │   ├── router/                              # Gin 和 net/http 采用相同结构
 │   │   ├── router.go                        # 创建 Router，挂载全局 Middleware 和三个注册入口
 │   │   ├── swagger.go                       # 按环境与开关注册 Swagger UI、文档及静态资源
-│   │   ├── health.go                        # 保留存活、就绪等探针路径和行为
+│   │   ├── health.go                        # 注册存活和就绪探针
 │   │   └── v1/                              # V1 业务路由
 │   │       ├── router.go                    # 统一调用各模块的 Register
 │   │       ├── item/                         # 可写业务模块
@@ -294,23 +294,23 @@ internal/router/
 | --- | --- |
 | `router/router.go` | 初始化 Gin Engine 或 http.ServeMux，组装全局 Middleware、Swagger、Health Check 和 V1。应用把最终结果交给 http.Server |
 | `router/swagger.go` | 保留 Swagger 开关、环境限制、访问路径及保护策略。默认 UI 为 `/swagger/index.html`，文档为 `/swagger/doc.json` |
-| `router/health.go` | 只注册探针并调用 Health Handler。保留已有探针的路径、返回格式、状态码和依赖检查 |
+| `router/health.go` | 只注册探针并调用 Health Handler。存活检查只确认进程响应，就绪检查验证必要依赖 |
 | `router/v1/router.go` | 持有各模块的 Handler，逐个调用注册入口。这里不定义具体业务 URL |
 | `router/v1/user/router.go` | 接收版本前缀及模块 Middleware，调用当前模块的 Resource 注册函数 |
 | `router/v1/user/user_resource.go` | 声明 HTTP 方法、路径与 Handler 的对应关系。CRUD 和已有的关联读取可以放在同一个文件 |
 
-**新增模块**时，在 app 装配 Handler，在 V1 入口添加一次模块注册。模块目录初始只有 `router.go` 和一个 `<业务>_resource.go`。给现有模块新增接口时先修改当前 Resource 文件。只有出现独立的子资源后才拆分，拆分后仍从该模块的 `router.go` 汇总。不要在 Handler、根入口或旧的扁平文件中重复注册。
+**新增模块**时，在 app 装配 Handler，在 V1 入口添加一次模块注册。模块目录初始只有 `router.go` 和一个 `<业务>_resource.go`。给现有模块新增接口时先修改当前 Resource 文件。只有出现独立的子资源后才拆分，拆分后仍从该模块的 `router.go` 汇总。不要在 Handler 或根入口重复注册。
 
 **框架选择**在生成时完成。Gin 使用 `gin.IRoutes` 和 `c.Param("id")`，原生实现使用 `http.ServeMux` 的方法模式和 `r.PathValue("id")`。例如同一个详情接口可以分别注册成 `GET /api/v1/user/:id` 和 `GET /api/v1/user/{id}`，客户端请求均为 `GET /api/v1/user/42`。版本前缀只拼一次，探针与 Swagger 独立于该前缀。两种实现均无需额外路由框架。
 
-**兼容已有项目**时先记录旧路由清单和 Middleware 顺序，再迁移绑定。已有路径优先。没有探针约定的新项目才采用以下默认值。
+**健康检查**默认提供两个独立于业务前缀的探针。
 
 | 请求 | 正常行为 | 失败行为 |
 | --- | --- | --- |
 | `GET /health/live` | HTTP 200，业务码 20000，`data.status=ok` | 不访问数据库，避免把外部依赖故障误判为进程退出 |
 | `GET /health/ready` | HTTP 200，业务码 20000，`data.status=ready` | 必要依赖缺失、超时或检查失败，返回 HTTP 503 和 50300，不暴露内部错误 |
 
-详细模板和替换规则见 [Router 生成与迁移](references/routing.md)。回归测试通过实际根入口检查全局请求 ID、JWT、文档开关、探针、只读方法、404、405 与 Allow。
+详细模板和替换规则见 [Router 生成规则](references/routing.md)。回归测试通过实际根入口检查全局请求 ID、JWT、文档开关、探针、只读方法、404、405 与 Allow。
 
 ### 2.3 默认内容与扩展方式
 
@@ -371,7 +371,7 @@ project/
 │   ├── router/                              # Gin 和 net/http 采用相同结构
 │   │   ├── router.go                        # 创建 Router，挂载全局 Middleware 和三个注册入口
 │   │   ├── swagger.go                       # 按环境与开关注册 Swagger UI、文档及静态资源
-│   │   ├── health.go                        # 保留存活、就绪等探针路径和行为
+│   │   ├── health.go                        # 注册存活和就绪探针
 │   │   └── v1/                              # V1 业务路由
 │   │       ├── router.go                    # 统一调用各模块的 Register
 │   │       ├── user/                         # 可写业务模块
@@ -696,11 +696,11 @@ goose up
 goose version
 ```
 
-`goose down` 回退最近一个版本，可能删除数据。仅在可丢弃的隔离库中对可逆变更验证回退和重新升级。MySQL DDL 可能隐式提交。现有项目沿用自己的历史，外部只读库无需创建迁移。详见 [Goose 迁移规则](references/migrations.md)。
+`goose down` 回退最近一个版本，可能删除数据。仅在可丢弃的隔离库中对可逆变更验证回退和重新升级。MySQL DDL 可能隐式提交。外部只读库无需创建迁移。详见 [Goose 迁移规则](references/migrations.md)。
 
 ### 维护 sqlc 项目
 
-从项目根目录运行以下命令。新项目使用 sqlc v1.31.1，已有项目使用自身锁定的版本。建议将生成文件与 SQL 一起提交，服务运行时无需安装 sqlc。
+从项目根目录运行以下命令。默认使用 sqlc v1.31.1。建议将生成文件与 SQL 一起提交，服务运行时无需安装 sqlc。
 
 ```bash
 sqlc version
@@ -716,8 +716,6 @@ go test ./...
 PostgreSQL 可用 RETURNING 获取生成键，MySQL 的单个自增键可用 LastInsertId。创建和更新需要回读时复用同一事务。无法推断类型的独立 SELECT 需要补充相关对象定义，具体规则见 [sqlc 生成与维护](references/sqlc.md)。
 
 ### 安装与调用
-
-Skill 已更名为 `sql-to-go-restfulapi-scaffold`。使用旧名称安装的副本需要按新名称重新安装，并更新调用指令。
 
 在目标项目目录安装到 Codex。需要用户级安装时追加 `-g`。
 
@@ -755,7 +753,7 @@ $sql-to-go-restfulapi-scaffold 读取 schema.sql 和 views.sql，
 保留生产代码与测试数据的边界，生成 Swagger，并运行基础验证。
 ```
 
-示例使用默认的 net/http + sqlc。需要其他组合时，可以直接指定“使用 Gin + sqlc”或“使用 net/http + GORM”。已有项目只增加接口时，会保留原有架构与路由契约。
+示例使用默认的 net/http + sqlc。需要其他组合时，可以直接指定“使用 Gin + sqlc”或“使用 net/http + GORM”。
 
 ## 6. 配置说明
 
@@ -766,18 +764,17 @@ $sql-to-go-restfulapi-scaffold 读取 schema.sql 和 views.sql，
 | 配置项 | 默认值 | 作用 |
 | --- | --- | --- |
 | `project.module` | `auto` | 从项目或用户指定的 Go Module 路径确定 |
-| `project.go_version` | `"1.27"` | 新项目 Go 版本，已有项目尊重 go.mod |
-| `project.logger` | `zerolog` | 新项目统一日志库，已有应用沿用原实现 |
+| `project.go_version` | `"1.27"` | 生成项目的 Go 版本 |
+| `project.logger` | `zerolog` | 应用统一日志库 |
 | `logging.level` / `logging.format` / `logging.output` | `info` / `json` / `stdout` | 生成应用的日志初始配置 |
 | `database.migrations` | `goose` | 项目自行管理 DDL 时生成迁移，`none` 关闭生成 |
 | `project.http` | `nethttp` | 标准库 net/http 或 `gin` |
-| `project.data_access` | `sqlc` | 生成期选择 `sqlc` 或 `gorm`。旧 `project.orm` 在未指定新字段时生效 |
+| `project.data_access` | `sqlc` | 生成期选择 `sqlc` 或 `gorm` |
 | `api.routing.root` / `api.routing.version` | `internal/router` / `v1` | 路由目录和版本入口 |
 | `api.routing.module_entry` / `api.routing.resource_file` | `router.go` / `{module}_resource.go` | 每个模块初始生成的两个文件 |
 | `api.routing.split_resources` | `on_demand` | 需要独立子资源时才拆分 |
-| `api.routing.preserve_existing` | `true` | 沿用已有的路径、响应及中间件行为 |
 | `api.swagger_path` | `/swagger/` | 新项目的文档挂载前缀 |
-| `api.health.live` / `api.health.ready` | `/health/live` / `/health/ready` | 无既有约定时的探针路径 |
+| `api.health.live` / `api.health.ready` | `/health/live` / `/health/ready` | 存活和就绪探针路径 |
 | `project.layout` | `modular_monolith` | 模块化单体 |
 | `architecture.group_by` | `business` | 按业务能力组织每层的包 |
 | `architecture.repository_interfaces` | `consumer_service` | Service 声明消费方接口 |

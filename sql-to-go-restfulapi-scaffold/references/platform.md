@@ -2,7 +2,7 @@
 
 ## 启动与部署
 
-- 新项目默认 Go 1.27、Go Modules、net/http（可选 Gin）、sqlc（可选 GORM）、Viper、Zerolog、validator、golang-jwt/jwt。按目标 Go 工具链选择兼容版本并锁进 go.mod、go.sum。已有实现按约定适配。新项目提供配置结构、可用的开发默认值、示例环境变量、README 和忽略本地秘密的 .gitignore。配置优先级为环境变量、环境文件、基础配置、默认值。用显式键绑定和启动校验防止遗漏环境变量。DSN、签名密钥等通过环境或密钥服务获取。
+- 新项目默认 Go 1.27、Go Modules、net/http（可选 Gin）、sqlc（可选 GORM）、Viper、Zerolog、validator、golang-jwt/jwt。按目标 Go 工具链选择兼容版本并锁进 go.mod、go.sum。新项目提供配置结构、可用的开发默认值、示例环境变量、README 和忽略本地秘密的 .gitignore。配置优先级为环境变量、环境文件、基础配置、默认值。用显式键绑定和启动校验防止遗漏环境变量。DSN、签名密钥等通过环境或密钥服务获取。
 - 技术初始化放 internal/infra 下，以 database、logger、cache 等分包。按 [sqlc 规则](sqlc.md) 或 [GORM 连接池模板](../assets/data/gorm/internal/infra/database/database.go.tmpl) 选择现有驱动，不自行实现驱动。单引擎项目裁掉未用驱动和配置分支，双引擎共用同一套 Service 接口。只在方言、错误分类或性能确有差异时局部适配。配置 DSN 的连接超时以及 Ping 超时，双引擎项目按配置分支且拒绝未知值。配置连接池、时区、超时、慢查询脱敏。启动时限时 PingContext，失败退出。只在已授权的隔离库执行测试建表。应用启动不自动改表。不引入业务未使用的 Redis、消息队列等外部依赖。
 - 将地址、超时、请求体上限、可信代理、跨域来源、分页和语言注入组件。配置 http.Server 的读取、写入及空闲超时，将请求取消传给 DB。区分存活与就绪检查，后者限时检查必要依赖。收到退出信号后先停止接收流量，再限时 Shutdown，关闭连接池，按需刷新自管的缓冲输出。
 - 默认提供多阶段 Dockerfile 和能启动所选数据库的 Compose、健康检查与初始化说明。双引擎用不同 profile 或单独文件，使用显式测试库与临时卷。已有部署文件只改所需部分。禁止写入真实密钥和固定管理员密码。
@@ -11,7 +11,7 @@
 
 - 新项目用 [Zerolog 模板](../assets/templates/internal/infra/logger/logger.go.tmpl) 创建应用级日志器。将 logging.level、format、output 映射到 logger.Config，在 bootstrap 中调用 `base, err := logger.New(cfg)` 并检查错误。默认 info、json、stdout。可选 debug、warn、error，console 或 stderr。显式绑定环境变量 LOG_LEVEL、LOG_FORMAT、LOG_OUTPUT。标准输出无需 Sync 或 Close，只有项目自行持有的缓冲输出才在退出时刷新。
 - 通过已有 router.New 的 global 参数传入一次 `middleware.AccessLog(base)`，位于 RequestID 之后、Recovery 之前。选择 [Gin](../assets/http/gin/internal/middleware/access_log.go.tmpl) 或 [net/http](../assets/http/nethttp/internal/middleware/access_log.go.tmpl) 适配。下游保留请求上下文，通过 `zerolog.Ctx(ctx)` 写入带同一 request_id 的事件。不要修改全局 Logger、重复记录访问日志或在 Service 接口中传日志器。只记录模板路径，未知路由不回退到原始 URL。流式输出和连接升级需保留底层 Writer 能力并做回归。
-- GORM 使用 [日志适配器](../assets/data/gorm/internal/infra/logger/gorm.go.tmpl)，将 `logger.GORM(base, slowThreshold)` 传给 database.Open 的第三个参数。按实际配置选择慢查询阈值，非正值关闭慢查询告警。不要展开 SQL、参数或原始驱动错误。sqlc 项目不复制 GORM 适配器。已有项目复用现有日志约定，按需调整模板、测试和依赖。
+- GORM 使用 [日志适配器](../assets/data/gorm/internal/infra/logger/gorm.go.tmpl)，将 `logger.GORM(base, slowThreshold)` 传给 database.Open 的第三个参数。按实际配置选择慢查询阈值，非正值关闭慢查询告警。不要展开 SQL、参数或原始驱动错误。sqlc 项目不复制 GORM 适配器。
 - 在应用 README 记录实际输出、级别、格式、请求 ID 和配置覆盖方式，AGENTS.md 记录脱敏和上下文约定。
 
 ## 请求链

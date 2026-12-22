@@ -1,6 +1,6 @@
 # jfeng2048-dev-skills
 
-[JFeng2048/jfeng2048-dev-skills](https://github.com/JFeng2048/jfeng2048-dev-skills) 收录了一组可按需安装的开发技能，覆盖数据库设计、Go 和 FastAPI 后端、原生移动应用、Wails 桌面应用与界面设计。
+[JFeng2048/jfeng2048-dev-skills](https://github.com/JFeng2048/jfeng2048-dev-skills) 收录了一组可按需安装的开发技能，覆盖数据库设计、Go 和 FastAPI 后端、Vue 3 前端、原生移动应用、Wails 桌面应用与界面设计。
 
 ## 快速安装
 
@@ -23,6 +23,7 @@ npx skills add JFeng2048/jfeng2048-dev-skills/database-schema-designer -a codex
 | [database-schema-designer](database-schema-designer/SKILL.md) | 从业务需求设计表、索引和约束，生成建表 SQL 与数据库设计文档 |
 | [sql-to-gin-restfulapi-scaffold](sql-to-gin-restfulapi-scaffold/SKILL.md) | 从 MySQL 或 PostgreSQL 生成 Go API，支持跨表查询、软删除、JWT、多语言响应和 Swagger |
 | [sql-to-fastapi-restfulapi-scaffold](sql-to-fastapi-restfulapi-scaffold/SKILL.md) | 从建表 SQL 生成 FastAPI 项目，按表结构变更同步接口、测试与文档 |
+| [vue3-project-scaffold](vue3-project-scaffold/README.md) | 搭建 Vue 3 前端或拆分已有页面，集中管理样式，用 AGENTS.md 和自动检查持续维护规范 |
 | [prototype-to-android-native-app](prototype-to-android-native-app%28Fragmject%29/SKILL.md) | 从 HTML、设计稿或 PRD 生成 Kotlin 和 Jetpack Compose 多模块工程 |
 | [prototype-to-ios-native-app](prototype-to-ios-native-app%28AwesomeSwift%29/SKILL.md) | 从原型生成 SwiftUI 工程，包含路由、网络层与模拟数据 |
 | [wails-app-dev](wails-app-dev/SKILL.md) | 开发、打包和排查 Wails 桌面应用，处理窗口、安装器与多语言问题 |
@@ -37,6 +38,7 @@ npx skills add JFeng2048/jfeng2048-dev-skills/database-schema-designer -a codex
 npx skills add JFeng2048/jfeng2048-dev-skills/database-schema-designer
 npx skills add JFeng2048/jfeng2048-dev-skills/sql-to-gin-restfulapi-scaffold
 npx skills add JFeng2048/jfeng2048-dev-skills/sql-to-fastapi-restfulapi-scaffold
+npx skills add JFeng2048/jfeng2048-dev-skills/vue3-project-scaffold
 npx skills add "JFeng2048/jfeng2048-dev-skills/prototype-to-android-native-app(Fragmject)"
 npx skills add "JFeng2048/jfeng2048-dev-skills/prototype-to-ios-native-app(AwesomeSwift)"
 npx skills add JFeng2048/jfeng2048-dev-skills/wails-app-dev
@@ -75,6 +77,13 @@ $database-schema-designer 为部门与员工管理系统设计 PostgreSQL 表。
 $sql-to-gin-restfulapi-scaffold 读取 schema.sql 和 database-design.md，
 生成 Go API。员工列表支持按部门名称和状态分页筛选，
 并为部门删除限制补齐测试和 Swagger 文档。
+```
+
+生成后端后，也可以继续用 Swagger 文档搭建前端。
+
+```text
+$vue3-project-scaffold 根据 api/swagger.json 在 ./web 创建 Vue 3 员工管理后台。
+复用表单与分页组件，支持组合筛选和编辑，在 AGENTS.md 中记录组件与样式规范。
 ```
 
 ## 本地开发

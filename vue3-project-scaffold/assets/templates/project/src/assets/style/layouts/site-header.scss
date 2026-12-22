@@ -1,0 +1,28 @@
+.site-header {
+  display: flex;
+  align-items: center;
+  gap: 1rem;
+  margin-inline: var(--gutter);
+  padding-block: 1rem;
+  border-bottom: 1px solid var(--rule);
+  font-size: 0.875rem;
+
+  strong {
+    font: 700 1.4rem var(--display);
+  }
+
+  button {
+    margin-left: auto;
+    min-height: 44px;
+    background: none;
+    border: none;
+    text-decoration: underline;
+    text-underline-offset: 0.25em;
+  }
+}
+
+@media (width <= 420px) {
+  .site-header {
+    gap: 0.5rem;
+  }
+}

@@ -1,0 +1,43 @@
+.choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+  padding: 0;
+  border: 0;
+  margin: 0;
+
+  legend {
+    margin-bottom: 0.5rem;
+  }
+
+  label {
+    display: inline-flex;
+    position: relative;
+    align-items: center;
+    gap: 0.5rem;
+    min-height: 44px;
+    padding: 0.5rem 0.875rem;
+    cursor: pointer;
+    border: 1px solid var(--rule);
+    border-radius: 2rem;
+  }
+
+  label:has(:checked) {
+    border-color: var(--ink);
+    box-shadow: inset 0 0 0 1px var(--ink);
+  }
+
+  label:has(:focus-visible) {
+    outline: 3px solid var(--lake);
+    outline-offset: 3px;
+  }
+
+  input {
+    position: absolute;
+    inset: 0;
+    margin: 0;
+    width: 100%;
+    height: 100%;
+    opacity: 0;
+  }
+}

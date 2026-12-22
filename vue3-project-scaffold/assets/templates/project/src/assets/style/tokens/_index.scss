@@ -1,0 +1,27 @@
+:root {
+  --paper: #f9f8f2;
+  --ink: #192e26;
+  --muted: #4b6158;
+  --rule: #c2cbc0;
+  --desk: #dddcd2;
+  --gold: #ffe2a7;
+  --pine: #174c43;
+  --lake: #29538a;
+  --clay: #a83d2c;
+  --display: 'Songti SC', 'STSong', 'Noto Serif CJK SC', georgia, serif;
+  --gutter: clamp(1.25rem, 6vw, 7rem);
+  --gap: 1.5rem;
+  --quick: 180ms;
+}
+
+[data-tone='pine'] {
+  --cloth: var(--pine);
+}
+
+[data-tone='lake'] {
+  --cloth: var(--lake);
+}
+
+[data-tone='clay'] {
+  --cloth: var(--clay);
+}

@@ -1,0 +1,24 @@
+# Vue 项目开发约定
+
+开始前阅读本文件、package.json、现有路由和相邻功能的实现。修改已有项目时保留原有业务契约和手写代码。若目录或工具链改变，同步修订这里的命令和约束。
+
+## 每次新增或修改页面
+
+1. 先查 src/components、src/features、src/layouts 和现有 composables。优先用现成的语义与行为，通过 props、具名插槽和类型化 emits 扩展。
+2. 路由入口放 src/views/<业务>/<页面>View.vue。View 编排布局、事件和导航。先列出独立区域及已有组件，再写页面。含筛选、列表、翻页、弹窗的复合页面，即使不足 200 行，也要把独立结果区、编辑器或详情弹窗拆入同目录 components，复用通用筛选与分页控件，查询逻辑提取到 composables。简单静态页无需为了行数造空壳。
+3. 复用到同一业务的多个页面时，提升到 src/features/<业务>/components。跨业务组件进 src/components，公共层不要依赖 views、features、api 或 http。不要跨页面引用私有组件。
+4. 采用 Vue 3、TypeScript 严格模式和 `<script setup lang="ts">`。组件不修改 props。将复杂状态和副作用放进就近的 useXxx.ts。局部 ref、派生 computed、可分享筛选和页码用路由 query，跨页面共享状态才用 Pinia。离开页面清理订阅、计时器和过期请求。
+5. 路由懒加载。请求在 src/api 和 src/http 中封装，处理鉴权、取消、并发、错误与 DTO 转换。页面显式区分加载、空、失败重试、成功和提交中。禁止在前端配置中保存秘密。
+
+## 样式和视觉
+
+- 全部自有样式放到 **src/assets/style/**，按 components、features、layouts、views 镜像组件归属。每个有样式的组件使用单独文件，不重复引用其他组件的 SCSS。公共部分提取为变量或 mixin。示例 `<style scoped lang="scss" src="@/assets/style/views/order/order-table.scss"></style>`。
+- 禁止 SFC 样式正文、模板静态内联样式、模板中的 style 标签、用 TS 拼接 CSS。有限状态用 class 或 data 属性，连续动态数值只用 CSS 自定义属性传给外部 SCSS。
+- 全局重置和变量只在 src/assets/style/index.scss 引入一次，组件级样式不重复汇总。颜色、字阶、间距和动效优先查 tokens。主题只覆盖语义变量。第三方样式覆盖集中到 overrides，限定作用范围。
+- 延续项目品牌和已有主操作。先用真实内容判断布局，再决定列表、表格、时间线或其他展示形式。用户可见文本放 src/locales，保持语言键一致。语义化元素、键盘焦点、对比度、窄屏及减少动效都需检查。
+
+## 交付前
+
+- 复核组件职责，View、业务组件和 composable 接近 200 行或公共组件接近 150 行时检查拆分边界。避免通过缩行、转移整块模板或关闭规则消除告警。
+- 逻辑、组件和流程测试分别放 tests/unit、tests/components 和 tests/e2e。多组业务输入用 tests/testdata 维护。行为变更同步更新断言。
+- 运行 `pnpm check`。涉及 UI 时运行 `pnpm test:e2e` 并检查桌面与手机布局、键盘和控制台。未运行项目明确说明原因。新增可复用能力或变更架构时更新对应文档。

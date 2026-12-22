@@ -1,0 +1,91 @@
+import ts from 'typescript-eslint'
+import vue from 'eslint-plugin-vue'
+import vueParser from 'vue-eslint-parser'
+import prettier from 'eslint-config-prettier'
+
+// Inspect all style blocks, including blocks after the first one.
+const externalStyles = {
+  meta: { type: 'problem', schema: [] },
+  create(context) {
+    return {
+      Program() {
+        const doc = context.sourceCode.parserServices.getDocumentFragment()
+        for (const block of doc.children) {
+          if (block.type !== 'VElement' || block.name !== 'style') continue
+          const attrs = block.startTag.attributes
+          const src = attrs.find((a) => !a.directive && a.key.name === 'src')?.value?.value
+          const hasBody = block.children.some((n) => n.type !== 'VText' || n.value.trim())
+          if (!/^@\/assets\/style\/(?:[\w-]+\/)*[\w-]+\.scss$/u.test(src) || hasBody) {
+            context.report({
+              node: block.startTag,
+              message: '组件样式应通过 src 引用 @/assets/style/ 下的 SCSS，禁止内嵌样式正文。',
+            })
+          }
+        }
+      },
+    }
+  },
+}
+
+const lines = (max) => ['warn', { max, skipBlankLines: true, skipComments: true }]
+export default [
+  { ignores: ['dist/**', 'coverage/**', 'playwright-report/**', 'test-results/**'] },
+  ...ts.configs.recommended,
+  ...vue.configs['flat/recommended'],
+  {
+    files: ['src/**/*.{ts,vue}'],
+    rules: { 'max-lines': lines(200) },
+  },
+  {
+    files: ['**/*.vue'],
+    languageOptions: { parser: vueParser, parserOptions: { parser: ts.parser } },
+    plugins: { project: { rules: { 'external-styles': externalStyles } } },
+    rules: {
+      'project/external-styles': 'error',
+      'vue/no-static-inline-styles': 'error',
+      'vue/no-restricted-html-elements': ['error', 'style'],
+      'vue/component-api-style': ['error', ['script-setup']],
+    },
+  },
+  {
+    files: ['src/views/**/*View.vue', 'src/views/**/index.vue'],
+    ignores: ['**/components/**'],
+    rules: {
+      'vue/no-restricted-syntax': [
+        'error',
+        {
+          selector:
+            'VElement[name="dialog"], VAttribute[directive=false][key.name="role"][value.value="dialog"]',
+          message: '把独立弹窗提取到子组件，由 View 控制打开、关闭和数据传递。',
+        },
+      ],
+    },
+  },
+  {
+    files: ['src/components/**/*.{vue,ts}'],
+    rules: {
+      'max-lines': lines(150),
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            {
+              group: [
+                '@/views/**',
+                '@/features/**',
+                '@/api/**',
+                '@/http/**',
+                '**/views/**',
+                '**/features/**',
+                '**/api/**',
+                '**/http/**',
+              ],
+              message: '公共组件通过 props、事件或插槽与业务层协作。',
+            },
+          ],
+        },
+      ],
+    },
+  },
+  prettier,
+]

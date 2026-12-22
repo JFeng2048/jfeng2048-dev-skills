@@ -1,0 +1,18 @@
+{
+  "brand": "纸间",
+  "studio": "装帧工作室",
+  "switchLocale": "English",
+  "collection": "布面精装系列",
+  "headline": "把故事装进书里",
+  "description": "为你的手记挑一块书布，试试书名印在封面上的样子。",
+  "title": "书名",
+  "defaultTitle": "沿途的风",
+  "cloth": "书布颜色",
+  "tones": {
+    "pine": "松绿",
+    "lake": "湖蓝",
+    "clay": "朱红"
+  },
+  "preview": "装帧预览",
+  "size": "A5 · 148 × 210 mm"
+}

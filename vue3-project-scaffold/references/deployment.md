@@ -12,11 +12,11 @@
 
 - 按环境填写 VITE_API_BASE_URL。未给定地址时使用同源 /api，不推测域名或把生产地址复制到测试环境。环境名用 import.meta.env.MODE 读取。测试包使用 vite build --mode test，不用 NODE_ENV 判断目标服务。
 - 个人覆盖使用 `.env.<mode>.local`。检查运行环境或 CI 是否显式设置了同名变量，它们会覆盖文件值。所有客户端配置必须可公开。修改文件后重启开发服务或重新构建，预览不改变已构建的地址。
-- 环境只决定真实服务地址。三个环境按同一份 [接口清单](integration.md) 选择来源。发布前逐项核实剩余 Mock、真实写入地址及评审开关。
+- 环境只决定真实服务地址。三个环境按同一份 [接口清单](integration.md) 选择来源。发布前逐项核实剩余 Mock 和真实写入地址。
 
 ## 可选质量检查
 
-- 项目默认校验国际化键结构、样式边界、路由和构建模块。tooling/guards.ts 检查构建产物中测试模块、未启用的评审模块、模拟模块及 src 内静态循环依赖，不覆盖通过 public 直接复制的文件。检查 public 中的秘密与演示数据，按项目基线设置 Vite build.chunkSizeWarningLimit、首屏分包和资源预算。
+- 项目默认校验国际化键结构、样式边界、路由和构建模块。tooling/guards.ts 检查构建产物中测试模块、模拟目录中的 UI 和样式、模拟模块及 src 内静态循环依赖，不覆盖通过 public 直接复制的文件。检查 public 中的秘密与演示数据，按项目基线设置 Vite build.chunkSizeWarningLimit、首屏分包和资源预算。
 - 大项目按需在开发依赖中安装 knip、jscpd，分别对未使用文件与重复代码检查。入口包括路由懒加载、动态注册、测试和构建配置。将报告与真实引用核对后再做清理，不自动删除文件。保留历史基线，避免为了过检查误删独立入口。
 - 选用 [视觉和可访问性测试](../assets/templates/optional/tests/e2e/quality.spec.ts) 时复制到 tests/e2e，安装 @axe-core/playwright，按当前核心路径修改选择器。首次在稳定的浏览器、操作系统、字体、数据下运行 pnpm test:e2e --update-snapshots 并人工审核基线。以后正常运行 pnpm test:e2e。截图有差异先核查原因，禁止以重建基线掩盖回归。
 

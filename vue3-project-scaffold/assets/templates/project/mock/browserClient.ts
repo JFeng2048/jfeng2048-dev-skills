@@ -21,6 +21,8 @@ export function createClient(getLanguage: () => string) {
     const path = target.pathname.slice(prefix.length) || '/'
     if (!matchRoute((config.method ?? 'get').toUpperCase(), path)) return config
 
+    // Web Request needs an absolute URL even in non-browser test environments.
+    if (baseURL) config.baseURL = new URL(baseURL, window.location.href).href
     config.adapter = 'fetch'
     config.env = { ...config.env, fetch: localFetch }
     return config

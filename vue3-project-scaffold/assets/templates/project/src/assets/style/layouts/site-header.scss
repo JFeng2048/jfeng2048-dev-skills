@@ -13,16 +13,14 @@
     font: 700 1.4rem var(--display);
   }
 
-  button {
+  .language {
     flex: none;
     max-inline-size: 50%;
     overflow-wrap: anywhere;
     margin-inline-start: auto;
     min-height: 44px;
-    background: none;
-    border: none;
-    text-decoration: underline;
-    text-underline-offset: 0.25em;
+    height: auto;
+    white-space: normal;
   }
 }
 

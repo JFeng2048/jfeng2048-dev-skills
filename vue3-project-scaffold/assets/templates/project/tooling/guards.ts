@@ -1,7 +1,7 @@
 import type { Plugin } from 'vite'
 
 // Check the actual module graph, including lazy chunks. No source-text matching.
-export function productionGuards(pending: boolean, review: boolean): Plugin {
+export function productionGuards(pending: boolean): Plugin {
   let root = ''
   return {
     name: 'production-boundaries',
@@ -33,8 +33,8 @@ export function productionGuards(pending: boolean, review: boolean): Plugin {
             if (!pending) this.error('Unexpected mock: ' + id)
             includesMocks = true
           }
-          if (!review && relative.startsWith('mock/review/'))
-            this.error('Unexpected review UI: ' + id)
+          if (relative.startsWith('mock/') && /\.(vue|s?css|less)$/.test(relative))
+            this.error('Mock must only provide API responses: ' + id)
           visit(id, [])
         }
       }

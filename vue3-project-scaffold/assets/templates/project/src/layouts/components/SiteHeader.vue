@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import Button from 'ant-design-vue/es/button'
+import TranslationOutlined from '@ant-design/icons-vue/TranslationOutlined'
 import { useI18n } from 'vue-i18n'
 
 const { t, locale } = useI18n({ useScope: 'global' })
@@ -12,7 +14,10 @@ function switchLanguage() {
   <header class="site-header">
     <strong>{{ t('brand') }}</strong>
 
-    <button type="button" @click="switchLanguage">{{ t('switchLocale') }}</button>
+    <Button class="language" type="text" @click="switchLanguage">
+      <template #icon><TranslationOutlined aria-hidden="true" /></template>
+      {{ t('switchLocale') }}
+    </Button>
   </header>
 </template>
 

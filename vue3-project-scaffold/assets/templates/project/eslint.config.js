@@ -2,6 +2,7 @@ import ts from 'typescript-eslint'
 import vue from 'eslint-plugin-vue'
 import vueParser from 'vue-eslint-parser'
 import prettier from 'eslint-config-prettier'
+import { boundaries } from './tooling/boundaries.js'
 
 // Inspect all style blocks, including blocks after the first one.
 const externalStyles = {
@@ -40,7 +41,9 @@ export default [
   ...vue.configs['flat/recommended'],
   {
     files: ['src/**/*.{ts,vue}'],
+    plugins: { layers: { rules: { boundaries } } },
     rules: {
+      'layers/boundaries': 'error',
       'max-lines': lines(200),
       'no-restricted-imports': ['error', { patterns: [fixtureImports] }],
     },
@@ -84,6 +87,8 @@ export default [
                 '@/views/**',
                 '@/features/**',
                 '@/api/**',
+                '@/stores/**',
+                '**/stores/**',
                 '@/http/**',
                 '**/views/**',
                 '**/features/**',
@@ -96,6 +101,14 @@ export default [
         },
       ],
     },
+  },
+  {
+    files: ['src/stores/**/*.ts', 'src/api/**/*.ts'],
+    rules: { 'max-lines': lines(150) },
+  },
+  {
+    files: ['src/api/**/types.ts', 'src/api/**/types/**/*.ts'],
+    rules: { 'max-lines': lines(200) },
   },
   prettier,
 ]

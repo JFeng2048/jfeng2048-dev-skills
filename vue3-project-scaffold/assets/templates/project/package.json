@@ -20,6 +20,8 @@
     "check": "pnpm lint && pnpm lint:style && pnpm typecheck && pnpm test && pnpm build:test && pnpm build"
   },
   "dependencies": {
+    "@ant-design/icons-vue": "^7.0.1",
+    "ant-design-vue": "^4.2.6",
     "axios": "^1.13.0",
     "pinia": "^4.1.0",
     "vue": "^3.5.26",

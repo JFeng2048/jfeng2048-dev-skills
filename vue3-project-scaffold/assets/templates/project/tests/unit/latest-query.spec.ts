@@ -34,3 +34,23 @@ it('过期的响应和错误不能影响当前请求，退出时取消', async (
   expect(query.loading.value).toBe(false)
   void pending
 })
+
+it('区分首次加载与局部刷新，失败保留结果，重置清空之前的数据', async () => {
+  const scope = effectScope()
+  const query = scope.run(() => useLatestQuery((result: Promise<string[]>) => result))!
+  const first = query.run(Promise.resolve(['result']))
+  expect(query.initialLoading.value).toBe(true)
+  expect(query.refreshing.value).toBe(false)
+  await first
+  const retry = query.run(Promise.reject(new Error('timeout')))
+  expect(query.refreshing.value).toBe(true)
+  expect(query.initialLoading.value).toBe(false)
+  await retry
+  expect(query.data.value).toEqual(['result'])
+  expect(query.error.value).toBeInstanceOf(Error)
+  query.reset()
+  expect(query.data.value).toBeUndefined()
+  expect(query.error.value).toBeUndefined()
+  expect(query.hasLoaded.value).toBe(false)
+  scope.stop()
+})

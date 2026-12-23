@@ -1,0 +1,32 @@
+import type { ShallowRef } from 'vue'
+import { get{{Entity}}, type {{Entity}}Key } from '@/api/{{module}}'
+import type { Selection } from './types'
+
+export function createActions(selection: ShallowRef<Selection>) {
+  let active: AbortController | undefined
+
+  function clear() {
+    active?.abort()
+    active = undefined
+    selection.value = { status: 'idle' }
+  }
+
+  async function select(key: {{Entity}}Key) {
+    active?.abort()
+    const request = new AbortController()
+    active = request
+    selection.value = { status: 'loading', key }
+    try {
+      const value = await get{{Entity}}(key, request.signal)
+      if (active === request) selection.value = { status: 'ready', key, value }
+    } catch (error) {
+      if (active !== request) return
+      selection.value = { status: 'failed', key }
+      throw error
+    } finally {
+      if (active === request) active = undefined
+    }
+  }
+
+  return { select, clear }
+}

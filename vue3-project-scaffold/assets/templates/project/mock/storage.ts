@@ -23,14 +23,14 @@ export function createStore<T>(
       if (valid(parsed)) state = parsed
     }
   } catch {
-    console.warn('Mock storage unavailable or invalid. Using initial data.')
+    console.warn('Storage unavailable or invalid. Using initial data.')
   }
   function save(value: T) {
     state = structuredClone(value)
     try {
       store?.setItem(key, JSON.stringify(state))
     } catch {
-      console.warn('Mock write kept in memory only.')
+      console.warn('Write kept in memory only.')
     }
   }
   return {
@@ -41,7 +41,7 @@ export function createStore<T>(
       try {
         store?.removeItem(key)
       } catch {
-        console.warn('Could not clear the stored demo snapshot.')
+        console.warn('Could not clear the stored snapshot.')
       }
     },
   }

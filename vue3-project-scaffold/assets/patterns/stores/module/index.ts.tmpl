@@ -1,0 +1,12 @@
+import { defineStore } from 'pinia'
+import { computed, onScopeDispose, shallowRef } from 'vue'
+import { createActions } from './actions'
+import type { Selection } from './types'
+
+export const use{{Entity}}Store = defineStore('{{module}}', () => {
+  const selection = shallowRef<Selection>({ status: 'idle' })
+  const current = computed(() => selection.value.status === 'ready' ? selection.value.value : undefined)
+  const { select, clear } = createActions(selection)
+  onScopeDispose(clear)
+  return { selection, current, select, clear }
+})

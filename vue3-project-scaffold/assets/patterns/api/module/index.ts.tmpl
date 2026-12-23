@@ -1,0 +1,32 @@
+import { http } from '@/http'
+import type {
+  {{Entity}}Key,
+  {{Entity}}Query,
+  {{Entity}}Response,
+  Update{{Entity}}Request,
+} from './types'
+
+export type {
+  {{Entity}}Key,
+  {{Entity}}Query,
+  {{Entity}}Response,
+  Update{{Entity}}Request,
+} from './types'
+
+const collection = '{{COLLECTION_PATH}}'
+const detail = (key: {{Entity}}Key) => collection + '/' + encodeURIComponent(String(key))
+
+export async function list{{Entity}}(params: {{Entity}}Query, signal?: AbortSignal) {
+  const { data } = await http.get<{{Entity}}Response[]>(collection, { params, signal })
+  return data
+}
+
+export async function get{{Entity}}(key: {{Entity}}Key, signal?: AbortSignal) {
+  const { data } = await http.get<{{Entity}}Response>(detail(key), { signal })
+  return data
+}
+
+export async function update{{Entity}}(key: {{Entity}}Key, body: Update{{Entity}}Request) {
+  const { data } = await http.patch<{{Entity}}Response>(detail(key), body)
+  return data
+}

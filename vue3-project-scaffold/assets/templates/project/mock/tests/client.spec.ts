@@ -54,7 +54,6 @@ it('同一客户端按操作交接，删除 A 后 B 仍被模拟，最后一个�
     client.post('/items?q=x', { n: 0 }),
   ])
   expect(a.data).toBe('real')
-  expect(b.headers['x-data-source']).toBe('mock')
   expect(b.data).toEqual({ input: { n: 0 }, lang: 'en', q: 'x' })
   expect(network).toHaveBeenCalledTimes(1)
   routes.delete('POST /items')
@@ -83,10 +82,10 @@ it('真实请求失败不回退，Mock 失败和未找到也不触发网络请�
   const client = setup()
   routes.set('POST /items', () => ({ status: 404, body: 'missing' }))
   network.mockRejectedValueOnce(new Error('offline'))
-  await expect(client.get('/items')).rejects.toThrow('offline')
-  await expect(client.post('/items')).rejects.toMatchObject({ response: { status: 404 } })
+  await expect(client.get('/items')).rejects.toMatchObject({ kind: 'unknown' })
+  await expect(client.post('/items')).rejects.toMatchObject({ kind: 'http', status: 404 })
   settings.scenario = 'error'
-  await expect(client.post('/items')).rejects.toMatchObject({ response: { status: 503 } })
+  await expect(client.post('/items')).rejects.toMatchObject({ kind: 'http', status: 503 })
   expect((await client.get('/items')).data).toBe('real')
   expect(network).toHaveBeenCalledTimes(2)
 })

@@ -1,4 +1,5 @@
 import axios from 'axios'
+import { installInterceptors } from './interceptors'
 
 export function createClient(getLanguage: () => string) {
   const client = axios.create({
@@ -7,10 +8,7 @@ export function createClient(getLanguage: () => string) {
     headers: { Accept: 'application/json' },
   })
 
-  client.interceptors.request.use((request) => {
-    request.headers.set('Accept-Language', getLanguage())
-    return request
-  })
+  installInterceptors(client, getLanguage)
 
   return client
 }

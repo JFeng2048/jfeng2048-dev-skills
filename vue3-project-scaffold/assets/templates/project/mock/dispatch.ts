@@ -30,10 +30,10 @@ export async function dispatch(
   delay = 0,
   path = new URL(request.url).pathname,
 ): Promise<Response> {
-  const headers = { 'Cache-Control': 'no-store', 'X-Data-Source': 'mock' }
+  const headers = { 'Cache-Control': 'no-store' }
   const route = matchRoute(request.method, path)
   if (!route) {
-    return Response.json({ message: 'Mock route removed' }, { status: 404, headers })
+    return Response.json({ message: 'Not found' }, { status: 404, headers })
   }
   const { searchParams } = new URL(request.url)
   if (route.invalid) {
@@ -45,11 +45,11 @@ export async function dispatch(
   request.signal.throwIfAborted()
   try {
     if (scenario === 'error')
-      return Response.json({ message: 'Mock service unavailable' }, { status: 503, headers })
+      return Response.json({ message: 'Service unavailable' }, { status: 503, headers })
     const { status, body } = await handler({ request, query: searchParams, scenario, role, id })
     if (body === undefined || status === 204) return new Response(null, { status, headers })
     return Response.json(body, { status, headers })
   } catch {
-    return Response.json({ message: 'Mock handler failed' }, { status: 500, headers })
+    return Response.json({ message: 'Internal server error' }, { status: 500, headers })
   }
 }

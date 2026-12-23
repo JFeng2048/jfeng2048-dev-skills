@@ -1,6 +1,6 @@
 ---
 name: vue3-project-scaffold
-description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + TypeScript 前端。适合组件拆分、集中样式、可发布的 Mock 原型、API 契约比对、逐接口联调与清理和增量开发。按当前项目确定领域、接口、设计与权限。
+description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + TypeScript 前端。默认采用 Ant Design Vue，适合生产界面、组件拆分、集中样式、API 分包、Pinia 状态管理、接口级 Mock、联调与增量开发。按当前项目确定领域、接口、设计与权限。
 ---
 
 # Vue 3 项目搭建与维护
@@ -20,10 +20,16 @@ description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + Type
 | 新增页面、重构、继续已有项目 | 按 [增量维护](references/continuity.md) 核实页面、组件、数据和验证状态。保留手写逻辑和用户改动，只改受影响范围，重复执行不重复注册或覆盖文档 |
 | 扩展工程能力 | 仅按项目需要从 [通用能力](references/reuse.md) 和 [环境与发布](references/deployment.md) 选择工具、测试或部署配置 |
 
+## 生成边界
+
+- 凡涉及 UI，先读 [UI/UX 规则](references/ui-ux.md)。默认按需使用 Ant Design Vue、图标和 ConfigProvider。按正式产品实现界面、文案、反馈、权限和交互。主动验证长文本、重叠、窄屏、首次加载、局部刷新、空结果、异常恢复和操作便利性。
+- Mock 只在 API 请求边界模拟数据和行为。页面、布局、组件、Composable 和 Store 不识别来源。禁止模拟标识、调试面板、额外路由或基于来源变化的文案和按钮。相同契约和结果必须呈现相同 UI。
+- 涉及网络或共享状态时读 [API 与 Store 分包](references/modules.md)。每个 `src/api/<模块>/` 用 `types.ts` 声明请求和响应，`index.ts` 实现请求并统一导出函数和类型。Pinia 按状态职责建立 `src/stores/<模块>/index.ts`，先拆独立状态，再按需提取 types.ts、actions.ts 等文件。只生成有实际使用者的模块。
+
 ## 初始化与长期约束
 
 1. 空目录可复制 [基础模板](assets/templates/project/) 及隐藏文件。初始化时在项目根目录生成 `.env.development`、`.env.test`、`.env.production` 三份配置，按 [环境规则](references/deployment.md#三套环境) 分别填写公开的 API 地址。将 gitignore.tmpl 改名为 .gitignore，把 [AGENTS.md.tmpl](assets/templates/project/AGENTS.md.tmpl) 落为目标项目根目录 **AGENTS.md**，根据实际目录和命令修改。已有文件只合并适用规则。以 [默认选项](assets/config/defaults.yaml) 为可覆盖建议，既有项目优先复用当前技术栈和锁文件。
-2. 模板首页仅有本地布局预览，注册表为空。按用户产品替换布局、文案、路由、样式和测试，不能将模板当成固定业务。没有模拟需求时跳过 mock/、评审样式和评审测试。不要批量复制 optional/，只引入实际会用到的文件和依赖。
+2. 模板首页仅有本地布局设置，注册表为空。按用户产品替换布局、文案、路由、样式和测试，不能将模板当成固定业务。没有模拟需求时跳过 mock/。不要批量复制 optional/，只引入实际会用到的文件和依赖。
 3. 先查组件清单和源码。路由 View 负责编排，即便文件较短也要拆出独立列表、编辑器和弹窗，复杂逻辑收进组合式函数。所有自有样式统一放 src/assets/style/，Vue 文件只引用外部样式。新增或修改表格、列表、导航、卡片等界面时，按 [长文本布局](references/architecture.md#长文本布局) 限定文字边界，保证图标、相邻字段和操作可见可用。用长文案在真实浏览器检查局部重叠，省略后提供全文入口。
 4. 将当前项目的视觉决定写入 DESIGN.md，公共组件写入 docs/components.md，进度及证据写入 docs/project-status.md。实际存在数据交互时按范围维护接口资料。交付项目 README，列明三份配置、实际命令和各自的输出目录。开发只用 `pnpm dev`。开发和构建共用 `mock/routes.ts`，按 HTTP 方法和相对路径匹配，未登记的请求默认走真实接口。不设全局数据源开关或另设启动命令。
 

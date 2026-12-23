@@ -4,6 +4,7 @@
 
 | 能力 | 文件或组合方式 |
 | --- | --- |
+| 异步内容 | components/common/AsyncContent.vue 使用 Ant Design Vue 提供首载、局部刷新、失败重试与空结果。由调用者提供本地化提示、结果插槽和 retry 回调 |
 | 查询、分页 | useTable 依赖 usePagination 和基础模板 useLatestQuery，接收返回 rows 与 total 的读取函数。游标接口按真实语义调整，不伪造总页数。useSearch 提供输入草稿、去抖与立即提交 |
 | 表单、弹窗 | useForm 注入初始值和校验函数，写操作防重复。useDialog 在独立弹窗组件内绑定 dialog 元素 ref，close 事件清除状态。useConfirm 处理确认、取消、替代与卸载 |
 | 权限 | usePermission 消费实时授权标识集合。路由 meta、菜单可见、按钮交互使用相同授权判断。未授权登录和已登录无权分开处理，直达页面和 API 都需验证。前端隐藏操作不提供服务端授权 |

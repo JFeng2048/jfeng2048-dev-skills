@@ -1,0 +1,6 @@
+import type { {{Entity}}Key, {{Entity}}Response } from '@/api/{{module}}'
+
+export type Selection =
+  | { status: 'idle' }
+  | { status: 'loading' | 'failed'; key: {{Entity}}Key }
+  | { status: 'ready'; key: {{Entity}}Key; value: {{Entity}}Response }

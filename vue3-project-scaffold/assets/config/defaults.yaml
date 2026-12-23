@@ -8,9 +8,10 @@ design_mode: auto
 workflow: prototype_first
 data_source:
   default: real
-  prototype_command: pnpm dev:mock
-  prototype_build: pnpm build:mock
-  prototype_output: dist-mock
+  scope: operation
+  mock_registry: mock/routes.ts
+  dev_command: pnpm dev
+  build_command: pnpm build
   production_output: dist
   temporary_directory: mock
   fallback: false

@@ -7,13 +7,16 @@ type Query<T> = {
   page?: number
   size?: number
 }
+type Operation = 'list' | 'detail' | 'create' | 'update' | 'delete'
 type Options<T> = {
+  operations: readonly Operation[]
+  matchesID?: (id: string) => boolean
   path: string
   key: string
   seed: T[]
   id: (row: T) => string | number
   valid: (row: unknown) => row is T
-  write: (input: unknown, current: T | undefined, rows: readonly T[], ctx: Context) => unknown
+  write?: (input: unknown, current: T | undefined, rows: readonly T[], ctx: Context) => unknown
   query?: (params: URLSearchParams) => Query<T>
   allow?: (ctx: Context) => boolean
   beforeDelete?: (item: T, rows: readonly T[]) => Result | undefined
@@ -22,7 +25,10 @@ type Options<T> = {
 const failure = (status: number, message: string) => ({ status, body: { message } })
 
 export function resource<T>(options: Options<T>) {
-  const { path, id } = options
+  const { path, id, operations } = options
+  if (!operations.length) throw new Error('Remove resources with no pending operations')
+  if (!options.write && operations.some((op) => op === 'create' || op === 'update'))
+    throw new Error('Mock writes require a write handler')
   function validRows(value: unknown): value is T[] {
     if (!Array.isArray(value) || !value.every(options.valid)) return false
     const ids = value.map((row) => String(id(row)))
@@ -85,7 +91,7 @@ export function resource<T>(options: Options<T>) {
       store.save(rows)
       return { status: 204 }
     }
-    const next = options.write(input, current, rows, ctx)
+    const next = options.write!(input, current, rows, ctx)
     if (!options.valid(next) || !String(id(next))) return failure(422, 'Invalid data')
     const key = String(id(next))
     if (ctx.id !== undefined && key !== ctx.id) return failure(422, 'Immutable identifier')
@@ -100,9 +106,15 @@ export function resource<T>(options: Options<T>) {
     const result = await run(ctx)
     return options.respond?.(result, ctx) ?? result
   }
+  handler.matchesID = options.matchesID
   const routes = new Map<string, MockHandler>()
-  for (const method of ['GET', 'POST']) routes.set(method + ' ' + path, handler)
-  for (const method of ['GET', 'PATCH', 'DELETE'])
-    routes.set(method + ' ' + path + '/{id}', handler)
+  const keys: Record<Operation, string> = {
+    list: 'GET ' + path,
+    detail: 'GET ' + path + '/{id}',
+    create: 'POST ' + path,
+    update: 'PATCH ' + path + '/{id}',
+    delete: 'DELETE ' + path + '/{id}',
+  }
+  for (const op of operations) routes.set(keys[op], handler)
   return { routes, reset: store.reset }
 }

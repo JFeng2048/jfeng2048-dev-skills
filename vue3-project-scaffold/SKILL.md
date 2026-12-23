@@ -1,6 +1,6 @@
 ---
 name: vue3-project-scaffold
-description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + TypeScript 前端。适合组件拆分、集中样式、可发布的 Mock 原型、起草或比对 API 契约、真实联调和增量开发。按当前项目确定领域、接口、设计与权限。
+description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + TypeScript 前端。适合组件拆分、集中样式、可发布的 Mock 原型、API 契约比对、逐接口联调与清理和增量开发。按当前项目确定领域、接口、设计与权限。
 ---
 
 # Vue 3 项目搭建与维护
@@ -14,17 +14,17 @@ description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + Type
 | 目标 | 执行方法 |
 | --- | --- |
 | 搭页面或还原设计 | 读 [视觉设计](references/visual-design.md) 和 [组件与样式](references/architecture.md)。先完成布局、组件与关键交互。只要界面时停在这里，不等待接口，不虚构网络请求 |
-| 无后端演示或发包 | 按 [模拟与发布](references/integration.md) 创建独立 mock/，实现本次实际需要的操作。评审工具和持久化按需开启。静态原型交付 dist-mock/，不自行上传 |
+| 全部或部分接口未就绪 | 按 [模拟与发布](references/integration.md) 仅为未就绪且需要演示的操作创建 mock/。已接入的操作直接请求后端，同页可以混用。原型构建输出 dist/，不自行上传 |
 | 整理接口需求或比对任意契约 | 按 [契约工作](references/contracts.md) 从页面、请求、Mock 或文档生成实际草案、差异与联调状态。已有真实 API 可以直接开始，无需先写 Mock |
-| 接入真实接口 | 依据实际契约在 src/api 适配并验收。按 [接口接入](references/integration.md#接入并清理) 移除已替换的模拟实现。全项目使用单一来源，不混用、不失败回退 |
+| 接入真实接口 | 依据实际契约在 src/api 适配并验收。按 [接口接入](references/integration.md#接入并清理) 立即删除本次已接入操作的注册、处理器和专属数据。保留其他操作仍依赖的部分，真实失败不回退 |
 | 新增页面、重构、继续已有项目 | 按 [增量维护](references/continuity.md) 核实页面、组件、数据和验证状态。保留手写逻辑和用户改动，只改受影响范围，重复执行不重复注册或覆盖文档 |
 | 扩展工程能力 | 仅按项目需要从 [通用能力](references/reuse.md) 和 [环境与发布](references/deployment.md) 选择工具、测试或部署配置 |
 
 ## 初始化与长期约束
 
 1. 空目录可复制 [基础模板](assets/templates/project/) 及隐藏文件。将 gitignore.tmpl 改名为 .gitignore，把 [AGENTS.md.tmpl](assets/templates/project/AGENTS.md.tmpl) 落为目标项目根目录 **AGENTS.md**，根据实际目录和命令修改。已有文件只合并适用规则。以 [默认选项](assets/config/defaults.yaml) 为可覆盖建议，既有项目优先复用当前技术栈和锁文件。
-2. 模板首页仅有本地布局预览，注册表为空。按用户产品替换布局、文案、路由、样式和测试，不能将模板当成固定业务。没有模拟需求时跳过 mock/、评审样式、所有 :mock 命令与说明。不要批量复制 optional/，只引入实际会用到的文件和依赖。
+2. 模板首页仅有本地布局预览，注册表为空。按用户产品替换布局、文案、路由、样式和测试，不能将模板当成固定业务。没有模拟需求时跳过 mock/、评审样式和评审测试。不要批量复制 optional/，只引入实际会用到的文件和依赖。
 3. 先查组件清单和源码。路由 View 负责编排，即便文件较短也要拆出独立列表、编辑器和弹窗，复杂逻辑收进组合式函数。所有自有样式统一放 src/assets/style/，Vue 文件只引用外部样式。
-4. 将当前项目的视觉决定写入 DESIGN.md，公共组件写入 docs/components.md，进度及证据写入 docs/project-status.md。实际存在数据交互时按范围维护接口资料。交付项目 README，列明真实可用的命令、环境和发布目录。默认 pnpm dev、pnpm build 使用真实接口，原型专用命令显式带 :mock。
+4. 将当前项目的视觉决定写入 DESIGN.md，公共组件写入 docs/components.md，进度及证据写入 docs/project-status.md。实际存在数据交互时按范围维护接口资料。交付项目 README，列明真实可用的命令、环境和发布目录。开发只用 `pnpm dev`。开发和构建共用 `mock/routes.ts`，按 HTTP 方法和相对路径匹配，未登记的请求默认走真实接口。不设全局数据源开关或另设启动命令。
 
 按 [验收说明](references/verification.md) 检查本次交付。说明数据来源、修改范围、复用与拆分决定、实际验证和未确认项。

@@ -7,4 +7,7 @@ export type Context = {
   query: URLSearchParams
   scenario: Scenario
 }
-export type MockHandler = (input: Context) => Result | Promise<Result>
+export type MockHandler = {
+  (input: Context): Result | Promise<Result>
+  matchesID?: (id: string) => boolean
+}

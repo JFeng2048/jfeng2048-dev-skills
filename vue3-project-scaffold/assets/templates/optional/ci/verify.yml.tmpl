@@ -15,8 +15,6 @@ jobs:
       - run: pnpm check
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm test:e2e
-      - if: hashFiles('mock/vite.config.ts') != ''
-        run: pnpm test:mock
       - uses: actions/upload-artifact@v4
         with:
           name: web-dist

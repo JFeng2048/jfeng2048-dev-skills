@@ -32,15 +32,41 @@ $vue3-project-scaffold 继续开发已有工程，保留路由与业务行为，
 
 ## 数据与发布
 
-| 用途 | 开发 | 构建 | 产物 |
+**只用 `pnpm dev` 启动。** 同一页面可以同时展示真实数据和 Mock 数据。每个接口按 HTTP 方法和路径独立决定来源，默认请求真实后端。真实请求出错时直接显示错误，绝不回退到 Mock。
+
+例如，同一路径的查询和创建在不同时间上线时，按以下步骤交接。路径仅用于说明。
+
+| 阶段 | `GET /items` | `POST /items` | 本次改动 |
 | --- | --- | --- | --- |
-| 真实接口 | `pnpm dev` | `pnpm build` | dist/ |
-| 预发布环境，真实接口 | 按环境设置前缀 | `pnpm build:staging` | dist-staging/ |
-| 本地演示或静态原型 | `pnpm dev:mock` | `pnpm build:mock` | dist-mock/ |
+| 先搭页面 | 暂不请求 | 暂不请求 | 完成布局、交互和状态 |
+| 需要演示 | Mock | Mock | 只登记这两个操作 |
+| 查询接口接通 | 真实 | Mock | 移除 GET 的注册、处理器和专属数据，保留 POST 使用的数据 |
+| 创建接口接通 | 真实 | 真实 | 移除 POST 的 Mock。全项目没有其他模拟接口时删除 `mock/` |
 
-正常命令使用 `VITE_API_BASE_URL`，默认前缀为 /api。模拟版本单独启动，禁止混合来源或请求失败后回退。未对接服务时先做可交互页面，再按实际需求定义数据。已有真实服务时可以跳过整个模拟目录。
+### 按接口登记
 
-在生成项目的 `.env.mock.local` 按需设置以下选项。修改后重启或重新构建。
+业务代码通过 `@/http/client` 创建 Axios 客户端。只有 [路由清单](assets/templates/project/mock/routes.ts) 登记的操作会在浏览器内处理。路由键相对于 `VITE_API_BASE_URL`，默认前缀为 `/api`。例如只剩创建操作未接通时，清单中只需登记这一项。
+
+```ts
+routes.set('POST /items', createItem)
+```
+
+此时 `GET /api/items?page=2` 直接访问后端，`POST /api/items` 调用项目自己的 `createItem` 模拟处理器。使用 [资源工厂](assets/templates/project/mock/resource.ts) 时，显式指定 `operations: ['create']`。接口接通时删除对应操作，不等待其他接口，也不用修改页面或切换环境。
+
+### 构建和发布
+
+| 用途 | 命令 | 输出 |
+| --- | --- | --- |
+| 开发与联调 | `pnpm dev` | 一个开发服务 |
+| 原型或正式构建 | `pnpm build` | `dist/` |
+| 预发布构建 | `pnpm build:staging` | `dist-staging/` |
+| 预览构建结果 | `pnpm preview` | 读取 `dist/` |
+
+开发和构建共用同一份接口清单。**剩余 Mock 数据会随构建公开，未登记的写操作会请求真实服务。** 发布前核对清单和目标地址。无后端演示需要登记所有演示操作，使用可公开的脱敏数据。相对路径静态托管可用 `pnpm build --base ./`，配合 Hash 路由。详见 [数据来源与联调](references/integration.md)。
+
+### 可选评审工具
+
+在 `.env.development.local` 按需设置以下选项，修改后重启开发服务。它们只影响模拟操作和评审界面。
 
 ```dotenv
 MOCK_REVIEW=true
@@ -48,11 +74,9 @@ MOCK_STORAGE=memory
 MOCK_SCENARIO=success
 ```
 
-- **评审面板**默认关闭。开启后可切换场景、语言、主题、延迟，重置演示数据、查看页面清单及 `/__design-system`。项目定义了模拟角色时才显示角色选择。公开发包前按需关闭面板。
-- **数据存储**支持 memory、session、local。浏览器存储按项目、资源和版本隔离。只使用可公开的脱敏数据。内存模式不保证跨刷新或重启保留。
-- **响应场景**支持 success、empty、slow、error。基础首页只演示本地组件交互，不连接业务 API。场景只影响已注册的请求。
-- **模拟接口**由 [资源工厂](assets/templates/project/mock/resource.ts) 和 [路由注册表](assets/templates/project/mock/routes.ts) 提供。按需求注入键、写入、校验、筛选、排序、权限与响应映射。可直接写自定义处理器，无需套用 CRUD。
-- **静态托管**只上传 dist-mock/ 内的文件。使用 HTTP(S) 访问，支持子目录和 Hash 路由。`pnpm preview:mock` 预览已有产物。真实联调后清理 mock/、评审样式、模拟命令和对应配置。详见 [数据来源与联调](references/integration.md)。
+- 评审面板默认关闭。开启后可切换场景、语言、主题、延迟，重置演示数据，查看页面清单与 `/__design-system`。
+- 数据存储支持 memory、session、local。浏览器存储按项目、资源和版本隔离。内存数据刷新后重置。
+- 响应场景支持 success、empty、slow、error。真实接口不会受模拟角色、延迟或失败场景影响。
 
 ## 持续维护
 
@@ -89,7 +113,7 @@ pnpm dev
 ```bash
 pnpm exec playwright install chromium
 pnpm test:e2e
-MOCK_REVIEW=true pnpm test:mock
+MOCK_REVIEW=true pnpm test:e2e
 ```
 
 [质量检查](references/verification.md) 包含样式、类型、语言键、构建依赖、桌面与手机交互。公共组件超过 150 行、页面超过 200 行预警，职责决定实际拆分。可选的 [组合式函数与格式化](references/reuse.md)、[视觉回归、可访问性、Docker、Nginx 和 CI](references/deployment.md) 按需引入。仅需基础项目时不用复制 optional/。

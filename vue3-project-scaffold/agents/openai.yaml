@@ -1,4 +1,4 @@
 interface:
   display_name: "Vue 3 项目搭建与维护"
-  short_description: "独立搭建 Vue 3 页面、评审原型、整理接口契约或增量维护已有工程"
+  short_description: "搭建 Vue 3 页面，按接口混用 Mock 和真实数据，逐项联调与交接"
   default_prompt: "使用 $vue3-project-scaffold，根据我的需求和已有项目选择本次工作范围，保持组件可复用、样式集中，并验证实际行为。"

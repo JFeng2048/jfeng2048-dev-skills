@@ -34,7 +34,7 @@ const fixtureImports = {
 }
 export default [
   {
-    ignores: ['dist/**', 'dist-mock/**', 'dist-staging/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
+    ignores: ['dist/**', 'dist-staging/**', 'coverage/**', 'playwright-report/**', 'test-results/**'],
   },
   ...ts.configs.recommended,
   ...vue.configs['flat/recommended'],

@@ -1,40 +1,33 @@
 # 接口、状态与路由
 
-## 一套页面，两种互斥的启动方式
+## 按操作决定数据来源
 
-无论处于哪个阶段，页面只调用组合式函数和 src/api，业务层不导入 mock 或测试数据。列表、详情、编辑都使用同一个 HTTP 客户端。禁止按接口切换来源、在 URL 增加开关、通过 localStorage 启用 Mock，或在 catch 中返回假数据。
+开发统一运行 `pnpm dev`，构建统一使用同一份接口清单。每次请求只选择一次数据源。只有明确登记的未接通操作走 Mock，其余请求直接走真实 API。允许同一页面、同一资源甚至同一路径上的不同方法分别接入。禁止通过环境、URL、localStorage 或组件开关切换全局来源。真实失败与模拟失败均按原结果处理，禁止换来源重试。
 
 ### 先完成页面
 
-仅做视觉原型时先给出可看的页面、交互路径与必要的占位状态，先不发出尚未定义的请求。根据页面需要确定最小字段、稳定 ID、类型、空值和动作，在目标项目 README 中记下临时契约与待确认项。不要把原型 API 当作既有服务。下次继续时先读取这份记录和已有实现，不重新生成整套页面。
+只要求界面时先实现布局、关键交互与占位状态，不发送尚未定义的请求。需要动态数据时按页面推导字段、标识、空值和操作，逐个核对后端状态。已实现的直接接入，未实现且需要演示的才写 Mock。无需模拟时跳过整个 mock/。
 
-### 没有后端时演示
+### 只登记未就绪的操作
 
-- [mock/](../assets/templates/project/mock/) 与 src 平级。先从当前页面和契约确定实际操作。路由表、角色列表初始为空，不向项目注入虚构业务。按需创建 data 与 handlers，分别存储独立的演示数据和行为。若地址前缀与默认 /api 不同，同步修改客户端、代理或模拟拦截范围与验证用例。
-- 在 [routes.ts](../assets/templates/project/mock/routes.ts) 通过 register(resource(options)) 注册集合，或直接给 routes 添加 METHOD /path 处理器。单条定位使用末段 {id}，键名和类型由 options.id 提取。组合键、特殊动作或路径格式按真实契约扩展匹配，不擅自改 URL。若只需要部分操作则只注册这些处理器。不要因为模板有 CRUD 就为全部页面暴露增删改查。
-- [resource.ts](../assets/templates/project/mock/resource.ts) 输入 path、版本化的存储 key、seed、id、valid 与 write。write 负责挑选可写字段、产生符合目标项目规则的新键、部分修改及关系校验。valid 拒绝非法对象。默认重复标识返回 409，错误输入返回 400 或 422。query 可提供匹配、排序与数值分页，respond 适配响应体。分页默认 page/page_size，1 起始，默认 20，上限 100，按契约调整。游标与特殊语义可直接自定义 handler。
-- 用 allow 管理是否允许访问，用 beforeDelete 模拟关联删除约束。角色由项目向 roles 注册，未注册则不显示控件。前端模拟权限仅供演示。不同字段、键、返回结构和写入校验的用法见 [隔离用例](../assets/templates/project/mock/tests/resource.spec.ts)，用例中的记录和路径不复制到实际项目。
-- 模拟模式仅共用项目的请求入口。默认开发服务器以内存处理 HTTP，未注册路径 404。静态包、评审模式或启用浏览器存储时，客户端直接在浏览器分发，开发服务器拒绝绕行的业务请求。检查已有代理、绝对路径和第三方上报，不能透传到真实后端。
-- .env.mock.local 可选 MOCK_STORAGE=memory（默认）、session 或 local。开发服务器内存随进程重置，浏览器内存随刷新重置。session 在本次标签页会话有效，local 在同源浏览器跨会话保留。使用包含项目、资源、结构版本的唯一 key，重置只影响已注册快照。持久化不可用时使用内存并提示，不保存真实凭据或个人资料。
-- 设置 MOCK_REVIEW=true 可启用评审面板和 /__design-system。确保 src/main.ts 使用 @/App.vue 入口，业务客户端统一从 @/http/client 引入。角色、场景和延迟变化后重挂页面以重新请求。移除当前项目没有的控件。自定义 store 在 resets 注册自己的重置方法。新增复用组件可在 DesignGallery.vue 增加真实的输入、状态与键盘操作。仅评审需要时启用，默认和正式构建不引入面板。
-- 使用稳定、可复现、已脱敏的数据。模板通过 .env.mock.local 中的 `MOCK_SCENARIO=success|empty|slow|error` 选择一种场景，修改后重启。按业务补充无权限、重复提交、并发冲突等情形。模拟延迟不阻塞界面，出错与空数据使用不同响应。
-- 列表按真实参数先过滤、稳定排序、计数再分页。演示新增、修改、删除时按需维护进程内数据，复用同一 ID 和关联键，后续列表与详情反映变更。写明重启会重置数据。没有用户要求时不引入持久化依赖。表单错误返回契约约定的字段路径，避免永远成功。
-- 演示完成后记录启动命令、临时接口和未确认细节。tests/testdata 只服务于自动化测试，不作为运行时数据源。
+- 在与 src 同级的 [mock/](../assets/templates/project/mock/) 中，按需组织 data 和 handlers。只在 [routes.ts](../assets/templates/project/mock/routes.ts) 注册待接通的处理器。键是大写 HTTP 方法、空格、相对于 VITE_API_BASE_URL 的路径。忽略查询串，查询参数由 handler 读取。客户端默认前缀 /api，若基地址为 https://example.test/gateway/v1，则 `GET /items` 对应该地址下的 /gateway/v1/items。其他源或前缀的请求不拦截。
+- 所有 API 模块从 `@/http/client` 导入 createClient。[Vite 配置](../assets/templates/project/vite.config.ts) 在注册文件存在时引入 [浏览器适配](../assets/templates/project/mock/browserClient.ts)。命中后用 Axios fetch 适配器在浏览器内分发 Web Request 和 Response，响应标记 X-Data-Source: mock。未命中时保持原请求的 Axios 适配器、URL、参数和凭证。不要为同步调用添加第二套 API 函数。首次增加或移除整个 mock/ 后重启开发服务。
+- 单个操作可直接登记 `routes.set('POST /items', handler)`。同一资源多个操作可用 `register(resource(options))`。显式给出 operations，list、detail、create、update、delete 分别对应集合 GET、详情 GET、集合 POST、详情 PATCH、详情 DELETE。禁止自动补齐 CRUD。精确路径优先，模板支持末段 {id}。存在同级固定路径时用 matchesID 限制合法标识，避免固定操作接通后被详情 Mock 误拦截。复合键和其他路径按契约扩展。
+- [资源工厂](../assets/templates/project/mock/resource.ts) 按实际需要配置 path、key、seed、id、valid。仅创建和更新需要 write。按需用 query 过滤、稳定排序后计数和分页，用 respond 适配响应，allow 和 beforeDelete 模拟权限与约束。权限模拟不代替真实鉴权。写入只改变模拟存储。不要把模拟成功当作真实持久化，也不能为展示写后刷新而覆盖已接入的真实读取。
+- 只用可公开的虚构或脱敏数据。测试夹具留在测试目录，禁止向模拟存储复制真实响应、凭证或个人信息。模拟处理器不依赖 Node、服务端变量和文件系统。参考 [资源测试](../assets/templates/project/mock/tests/resource.spec.ts) 与 [混合请求测试](../assets/templates/project/mock/tests/client.spec.ts)，不要复制测试业务到应用。
 
-### 交付静态原型
+### 场景与原型交付
 
-- `pnpm build:mock` 使用独立配置，把脱敏数据和 [共用路由分发](../assets/templates/project/mock/dispatch.ts) 打进 dist-mock/。客户端从 `@/http/client` 导入，构建时该路径映射到 [浏览器实现](../assets/templates/project/mock/browserClient.ts)，沿用 Axios 拦截器，通过自定义 fetch 在页面内生成响应。处理器用标准 Request 读取参数、请求头和 JSON 正文，不依赖 Node、文件系统或服务端变量。缺失路由返回 404，禁止回退至网络。开发进程的内存数据不随包保存，静态原型中的内存变更刷新后重置。
-- 在适配已有项目时审查所有原始 fetch、绝对 URL、额外 Axios 实例、WebSocket 和第三方上报，避免绕过原型通道。变更客户端导入路径要同步修改构建别名。不要把生产密钥、真实账号、客户信息或仅供内部使用的素材打进包。原型包不是权限边界。
-- 原型默认使用相对资源路径和 Hash 路由。站点可以位于根路径或子目录，静态服务器无需 History 回退。自有图片、字体和异步资源也要支持相对路径。通过 HTTP(S) 访问，不依赖直接双击 index.html。部署只取 dist-mock/ 的内容，正式流水线只发布 `pnpm build` 的 dist/。不要将两个输出目录合并。
-- 用 `pnpm preview:mock` 查看上次构建。演示场景在构建时确定，变更后重新打包。用户只要求发包时交付经验证的产物和部署说明。需要上传时遵循用户指定的目标和授权范围。
+- 按需在 `.env.development.local` 设置 MOCK_SCENARIO（success、empty、slow、error）、MOCK_STORAGE（memory、session、local）和 MOCK_REVIEW（默认 false），修改后重启。构建需要相应选项时显式传入。场景、角色、延迟和重置仅作用于 Mock。memory 刷新重置，其他存储使用按项目、资源、结构版本隔离的 key，禁止清空无关数据。
+- 评审面板依赖 src/main.ts 的 `@/App.vue` 入口，按需开启 /__design-system、角色与重置。仅在需要评审的交付中开启。评审刷新会重新挂载页面，禁止在挂载时自动触发真实写入。
+- `pnpm build` 输出 dist/，`pnpm preview` 预览。部署到任意静态子目录可用 `pnpm build --base ./` 配合 Hash 路由。发布前列出真实服务和仍随包提供的模拟操作。完全离线的原型须覆盖全部演示调用，核对原生 fetch、其他客户端、WebSocket 和上报。若某接口已接通，不为离线演示重建该接口的 Mock，可按交付范围移除依赖该服务的演示动作。上传需遵循用户授权。
 
 ### 接入并清理
 
-已有服务时直接走这一步。读取 Swagger/OpenAPI 的路径前缀、安全定义、分页与错误响应，解析引用、枚举、可空字段和时间/金额类型。隔离生成代码和手写适配。比对临时契约与真实响应，在 API 层转换，业务语义无变化时不改 Vue 组件。
-
-1. 停止演示进程，设置 .env.local 中公开的 VITE_API_BASE_URL，执行 `pnpm dev`。默认 /api 为同源地址。若服务分开部署，配置实际前缀及 CORS 或开发代理。真实失败应呈现错误与重试，不回退到 Mock。
-2. 按实际范围在授权环境检查 Network 中的目标、响应内容、状态码、失败分支和写后重查。尚未就绪的接口明确标记未接通，不在同一次运行中混入模拟响应。未授权的写入或无法访问的服务标为未验证。
-3. 确认已交接的接口后删除对应路由、处理器和数据。清理最后一个接口时移除 mock/、src/assets/style/review/、package.json 中所有以 :mock 结尾的命令、仅供模拟的环境配置、依赖与文档。保留独立测试。不保留双份实现。重新验证正常启动、测试和构建。
+1. 按实际契约核对方法、路径、鉴权、分页、错误与字段，调整 src/api 的类型和转换。使用 VITE_API_BASE_URL 配置目标地址，跨域时按项目采用 CORS 或同源代理。保持 Vue 组件调用稳定。
+2. 每个操作接入时在同一次改动中删除对应路由或 operations 条目、处理器、专属 seed、存储与无用引用。共享数据只保留尚未接通操作需要的部分，移除资源的最后一个操作时删除该资源登记。保留自动化测试用例。清理之前检查动态 ID 是否仍能匹配已接通操作。
+3. 在授权环境验证真实请求目标、响应、失败分支、写后重查与其他模拟操作。无权写入或环境不可达时如实记为未验证，不能改回 Mock。按方法和路径更新联调记录，列明真实、Mock 以及待确认的行为。
+4. 最后一个模拟操作移除时，删除 mock/、src/assets/style/review/、tests/e2e/review.spec.ts、专属配置和文档。Vite 在注册文件缺失时自动使用普通 HTTP 客户端。复测开发、构建与核心操作。
 
 ## 通用接口与状态
 

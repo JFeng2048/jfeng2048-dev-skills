@@ -1,6 +1,6 @@
 import type { MockHandler } from './types.ts'
 
-// Register only the current project's endpoints. Keep keys, roles and payloads project-specific.
+// Only pending operations belong here. Keys are METHOD + path relative to VITE_API_BASE_URL.
 export const routes = new Map<string, MockHandler>()
 export const roles: string[] = []
 export const resets: Array<() => void> = []

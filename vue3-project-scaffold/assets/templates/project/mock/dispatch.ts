@@ -7,27 +7,39 @@ export function readScenario(value = 'success'): Scenario {
   throw new Error('Unknown MOCK_SCENARIO')
 }
 
+export function matchRoute(method: string, path: string) {
+  const exact = routes.get(`${method} ${path}`)
+  if (exact) return { handler: exact }
+  const parts = path.match(/^(.*)\/([^/]+)$/)
+  if (!parts) return
+  const handler = routes.get(`${method} ${parts[1]}/{id}`)
+  if (!handler || !parts[2]) return
+  let id: string
+  try {
+    id = decodeURIComponent(parts[2])
+  } catch {
+    return { invalid: true as const }
+  }
+  if (!handler.matchesID || handler.matchesID(id)) return { handler, id }
+}
+
 export async function dispatch(
   request: Request,
   scenario: Scenario,
   role = roles[0] ?? '',
   delay = 0,
+  path = new URL(request.url).pathname,
 ): Promise<Response> {
-  const { pathname, searchParams } = new URL(request.url)
-  const key = `${request.method} ${pathname}`
-  const match = pathname.match(/^(.*)\/([^/]+)$/)
-  const exact = routes.get(key)
-  const handler = exact ?? (match && routes.get(`${request.method} ${match[1]}/{id}`))
-  let id: string | undefined
-  try {
-    if (!exact && match?.[2]) id = decodeURIComponent(match[2])
-  } catch {
-    return Response.json({ message: 'Invalid ID' }, { status: 400 })
-  }
   const headers = { 'Cache-Control': 'no-store', 'X-Data-Source': 'mock' }
-  if (!handler) {
-    return Response.json({ message: 'No mock registered for ' + key }, { status: 404, headers })
+  const route = matchRoute(request.method, path)
+  if (!route) {
+    return Response.json({ message: 'Mock route removed' }, { status: 404, headers })
   }
+  const { searchParams } = new URL(request.url)
+  if (route.invalid) {
+    return Response.json({ message: 'Invalid ID' }, { status: 400, headers })
+  }
+  const { handler, id } = route
   const wait = scenario === 'slow' ? Math.max(delay, 1500) : delay
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
   request.signal.throwIfAborted()

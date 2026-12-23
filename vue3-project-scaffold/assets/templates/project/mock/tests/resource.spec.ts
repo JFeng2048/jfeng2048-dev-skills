@@ -11,14 +11,15 @@ afterEach(() => {
 })
 const request = (method: string, path: string, body?: unknown, role = 'writer') =>
   dispatch(
-    new Request('http://localhost/api/' + path, { method, body: JSON.stringify(body) }),
+    new Request('http://localhost/' + path, { method, body: JSON.stringify(body) }),
     'success',
     role,
   )
 it('支持字符串键、过滤、排序、分页、权限和写后重查', async () => {
   type Row = { code: string; value: number }
   const demo = resource<Row>({
-    path: '/api/demo',
+    path: '/demo',
+    operations: ['list', 'detail', 'create', 'update', 'delete'],
     key: 'test',
     seed: [
       { code: 'a', value: 1 },
@@ -58,7 +59,8 @@ it('支持字符串键、过滤、排序、分页、权限和写后重查', asyn
 it('不同主键、字段、返回结构与关联删除策略无需修改通用层', async () => {
   type Row = { seq: number; enabled: boolean }
   const demo = resource<Row>({
-    path: '/api/alternate',
+    path: '/alternate',
+    operations: ['list', 'update', 'delete'],
     key: 'other',
     seed: [{ seq: 0, enabled: true }],
     id: (r) => r.seq,
@@ -78,9 +80,9 @@ it('不同主键、字段、返回结构与关联删除策略无需修改通用�
     data: { enabled: false, seq: 0 },
   })
   expect((await request('DELETE', 'alternate/0')).status).toBe(409)
-  expect((await dispatch(new Request('http://localhost/api/alternate'), 'error')).status).toBe(503)
+  expect((await dispatch(new Request('http://localhost/alternate'), 'error')).status).toBe(503)
   expect(
-    await (await dispatch(new Request('http://localhost/api/alternate'), 'empty')).json(),
+    await (await dispatch(new Request('http://localhost/alternate'), 'empty')).json(),
   ).toMatchObject({ data: { total: 0 } })
 })
 it.each(['memory', 'session', 'local'] as const)('%s 存储隔离和重置', (mode) => {
@@ -91,4 +93,16 @@ it.each(['memory', 'session', 'local'] as const)('%s 存储隔离和重置', (mo
   expect(create().read()).toEqual(mode === 'memory' ? [1] : [2])
   store.reset()
   expect(create().read()).toEqual([1])
+})
+
+it('只登记明确未接通的操作，不自动补全其他 CRUD', () => {
+  const partial = resource<string>({
+    path: '/partial',
+    operations: ['detail'],
+    key: 'test:partial',
+    seed: ['one'],
+    id: (s) => s,
+    valid: (value): value is string => typeof value === 'string',
+  })
+  expect([...partial.routes.keys()]).toEqual(['GET /partial/{id}'])
 })

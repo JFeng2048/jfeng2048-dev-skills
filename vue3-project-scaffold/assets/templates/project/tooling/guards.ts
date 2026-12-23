@@ -1,16 +1,17 @@
 import type { Plugin } from 'vite'
 
 // Check the actual module graph, including lazy chunks. No source-text matching.
-export function productionGuards(): Plugin {
+export function productionGuards(pending: boolean, review: boolean): Plugin {
   let root = ''
   return {
     name: 'production-boundaries',
-    apply: (_, env) => env.command === 'build' && env.mode !== 'mock',
+    apply: 'build',
     configResolved(config) {
       root = config.root.replaceAll('\\', '/') + '/'
     },
     generateBundle(_, bundle) {
       const local = (id: string) => id.replaceAll('\\', '/').split('?')[0] ?? ''
+      let includesMocks = false
       const visited = new Set<string>()
       const visiting = new Set<string>()
       const visit = (id: string, stack: string[]) => {
@@ -25,11 +26,19 @@ export function productionGuards(): Plugin {
         if (chunk.type !== 'chunk') continue
         for (const id of Object.keys(chunk.modules)) {
           const path = local(id)
-          if (path.startsWith(root) && /^(mock|tests)\//.test(path.slice(root.length)))
-            this.error('Demo or test module in application: ' + id)
+          if (!path.startsWith(root)) continue
+          const relative = path.slice(root.length)
+          if (/^(mock\/)?tests\//.test(relative)) this.error('Test module in application: ' + id)
+          if (relative.startsWith('mock/')) {
+            if (!pending) this.error('Unexpected mock: ' + id)
+            includesMocks = true
+          }
+          if (!review && relative.startsWith('mock/review/'))
+            this.error('Unexpected review UI: ' + id)
           visit(id, [])
         }
       }
+      if (includesMocks) this.info('Mock modules included. Check mock/routes.ts before publishing.')
     },
   }
 }

@@ -1,0 +1,58 @@
+// Apply only to the text node, never to a whole row or an interactive container.
+.text-wrap,
+.text-ellipsis {
+  display: block;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.text-wrap,
+details[open] > summary.text-ellipsis {
+  overflow-wrap: anywhere;
+  white-space: normal;
+}
+
+.text-ellipsis {
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+summary.text-ellipsis {
+  cursor: pointer;
+  text-decoration: underline dotted;
+  text-underline-offset: 0.2em;
+
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+// One intrinsic icon and one flexible label (plain text, link or disclosure).
+.cell-label {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 0.625rem;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+
+  > :last-child {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
+  }
+}
+
+// Set --table-min-width on the owning table wrapper when the columns need it.
+.table-scroll {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow-x: auto;
+
+  > table {
+    table-layout: fixed;
+    inline-size: 100%;
+    min-inline-size: var(--table-min-width, 100%);
+    overflow-wrap: anywhere;
+  }
+}

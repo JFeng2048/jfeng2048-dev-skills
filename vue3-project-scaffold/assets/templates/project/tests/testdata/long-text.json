@@ -1,0 +1,5 @@
+[
+  "A descriptive name with more words than fit in the available column",
+  "这是一段用于测试窄列与多语言布局的超长中文名称不能遮挡相邻信息",
+  "LongUnbrokenIdentifier0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"
+]

@@ -14,3 +14,24 @@ test('切换语言保留交互状态和窄屏布局', async ({ page }) => {
   )
   expect(errors).toEqual([])
 })
+
+test('长品牌名与标题不会挤掉切换按钮或覆盖相邻内容', async ({ page }) => {
+  await page.goto('/')
+  await page.getByRole('heading').waitFor()
+  const fits = await page.evaluate(async () => {
+    await document.fonts.ready
+    const title = document.querySelector('h1')!
+    const brand = document.querySelector('header strong')!
+    const button = document.querySelector('header button')!
+    title.textContent = brand.textContent = 'LongUnbrokenName'.repeat(8)
+    return (
+      title.scrollWidth <= title.clientWidth + 1 &&
+      brand.scrollWidth <= brand.clientWidth + 1 &&
+      brand.getBoundingClientRect().right < button.getBoundingClientRect().left &&
+      document.documentElement.scrollWidth <= window.innerWidth + 1
+    )
+  })
+  expect(fits).toBe(true)
+  await page.getByRole('button', { name: 'English' }).click()
+  await expect(page.locator('html')).toHaveAttribute('lang', 'en')
+})

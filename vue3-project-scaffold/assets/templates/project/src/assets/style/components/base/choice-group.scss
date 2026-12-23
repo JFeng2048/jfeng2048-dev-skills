@@ -1,10 +1,18 @@
 .choices {
   display: flex;
   flex-wrap: wrap;
+  min-inline-size: 0;
+  overflow-wrap: anywhere;
   gap: 0.5rem;
   padding: 0;
   border: 0;
   margin: 0;
+
+  legend,
+  label {
+    min-inline-size: 0;
+    max-inline-size: 100%;
+  }
 
   legend {
     margin-bottom: 0.5rem;

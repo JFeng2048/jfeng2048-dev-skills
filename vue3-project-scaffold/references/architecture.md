@@ -22,3 +22,25 @@
 - 路径与所属层对应，如 src/views/home/components/PreviewGrid.vue 引用 `<style scoped lang="scss" src="@/assets/style/views/home/preview-grid.scss"></style>`。复杂页面按路由再分子目录，避免同名。迁移旧样式保留 scoped、module、媒体规则、资源相对位置和级联次序，验证抽离前后效果。
 - 使用 token 控制色彩、字阶、间距、圆角和动效。有限状态用 class 或 data 属性，进度等动态值仅以 `:style="{ '--progress': percent + '%' }"` 传入，属性声明写在 SCSS。局部避免宽泛选择器，第三方覆盖以限定容器和少量 :deep 为主。主题切换和折叠状态均实测。
 - 大型工程分层示例：layouts 负责导航壳层，views 负责路由编排，features 负责跨页面能力，components 只依赖公共原语。api 依赖 http，二者不依赖界面。避免反向导入和跨页面私有引用。
+
+## 长文本布局
+
+先按内容用途和相邻元素分配宽度，再选择换行或省略。文本长度由用户输入、接口、语言和字体决定，不用字符数推算宽度。字段内容不得越过当前区域，遮挡相邻单元格、下一行或操作按钮。
+
+- **布局边界**。Flex 中图标、徽标和必要操作保留尺寸，文字项用 `flex: 1 1 auto` 和 `min-inline-size: 0`。嵌套容器逐层检查自动最小宽度。Grid 的弹性列用 `minmax(0, 1fr)`，为图标和操作留独立列与 gap。宽度仍不足时将次要内容换至下一行。
+- **紧凑名称**。只在有可用宽度的块级文字节点应用单行省略。保留完整原始值，复用详情链接、可展开文本或支持键盘、触屏的全文查看器。不要仅靠 hover、title 或截取字符串。短值正常显示，无需额外控件。
+- **正文和标识**。说明、错误消息、URL、连续标识符等需要读全时，允许换行并设置 `overflow-wrap: anywhere`。取消父级继承的 nowrap 和固定行高限制，让整行随内容增高。虚拟列表若只支持固定行高，使用省略和独立详情入口。
+- **表格**。原生表格需要明确总宽和列宽，按内容给状态和操作列留足空间。窄屏可在外层局部横向滚动，按实际列宽总和设置表格最小宽度，或改成分行布局。固定列需预留宽度和不透明背景，不能让可滚动内容永久被盖住。组件库优先用列宽、溢出与全文提示能力，同时检查自定义插槽里的图标、链接、嵌套 Flex 和文字节点。不要在整行、全页或包含菜单的单元格上统一加 overflow: hidden。
+
+[基础样式](../assets/templates/project/src/assets/style/base/_text-layout.scss) 由 index.scss 引入。以下结构适合原生表格中的图标与长名称，外层 `.table-scroll` 直接包裹 table。图标用明确的宽高或外部样式约束，避免原图尺寸撑开网格。没有现成详情入口时，可使用原生 details 展开，全文在本列内换行。
+
+```vue
+<div class="cell-label">
+  <img :src="icon" width="32" height="32" alt="" />
+  <details>
+    <summary class="text-ellipsis">{{ label }}</summary>
+  </details>
+</div>
+```
+
+`.cell-label` 用于一个图标加一个文字区。单独的文字字段直接用 `.text-wrap` 或 `.text-ellipsis`。有详情链接时把 `.text-ellipsis` 放在链接上，不要在 summary 内嵌套链接。若表格需局部滚动，在对应外部 SCSS 中为 `.table-scroll` 设置 `--table-min-width`。按 [长文本验收](verification.md#长文本验收) 检查真实渲染。

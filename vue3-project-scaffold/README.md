@@ -83,6 +83,14 @@ MOCK_SCENARIO=success
 - 数据存储支持 memory、session、local。浏览器存储按项目、资源和版本隔离。内存数据刷新后重置。
 - 响应场景支持 success、empty、slow、error。真实接口不会受模拟角色、延迟或失败场景影响。
 
+## 长文本与表格布局
+
+长名称不能盖住下一列的图标、状态或按钮。紧凑列表里，名称在剩余宽度内单行省略，用户可通过详情入口或展开操作查看全文。需要逐字阅读的内容允许换行，行高随内容增长。窄屏放不下所有列时，仅表格区域横向滚动或改用分行布局。
+
+模板在 [长文本样式](assets/templates/project/src/assets/style/base/_text-layout.scss) 中提供四个按需使用的类。图标和名称由 `.cell-label` 分配空间，`.text-ellipsis` 只省略文字，`.text-wrap` 处理可换行内容，`.table-scroll` 约束原生表格。组件库表格按实际 DOM 适配，详见 [布局规则](references/architecture.md#长文本布局)。
+
+`pnpm test:e2e` 在桌面和手机视口运行 [长文本回归测试](assets/templates/project/tests/e2e/text-overflow.spec.ts)，检查单元格边界、图标宽度、键盘展开、点击收起和按钮可操作性。生成业务页面时还要用真实组件做同样的检查。
+
 ## 持续维护
 
 [基础模板](assets/templates/project/) 使用 Vue 3、TypeScript、Vite、Vue Router、Pinia、Vue I18n 和 SCSS。模板只提供可替换的布局预览，UI 库和业务内容由项目决定。

@@ -8,11 +8,16 @@
   font-size: 0.875rem;
 
   strong {
+    min-inline-size: 0;
+    overflow-wrap: anywhere;
     font: 700 1.4rem var(--display);
   }
 
   button {
-    margin-left: auto;
+    flex: none;
+    max-inline-size: 50%;
+    overflow-wrap: anywhere;
+    margin-inline-start: auto;
     min-height: 44px;
     background: none;
     border: none;

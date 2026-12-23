@@ -22,9 +22,9 @@ description: 从需求、原型或现有工程独立搭建和维护 Vue 3 + Type
 
 ## 初始化与长期约束
 
-1. 空目录可复制 [基础模板](assets/templates/project/) 及隐藏文件。将 gitignore.tmpl 改名为 .gitignore，把 [AGENTS.md.tmpl](assets/templates/project/AGENTS.md.tmpl) 落为目标项目根目录 **AGENTS.md**，根据实际目录和命令修改。已有文件只合并适用规则。以 [默认选项](assets/config/defaults.yaml) 为可覆盖建议，既有项目优先复用当前技术栈和锁文件。
+1. 空目录可复制 [基础模板](assets/templates/project/) 及隐藏文件。初始化时在项目根目录生成 `.env.development`、`.env.test`、`.env.production` 三份配置，按 [环境规则](references/deployment.md#三套环境) 分别填写公开的 API 地址。将 gitignore.tmpl 改名为 .gitignore，把 [AGENTS.md.tmpl](assets/templates/project/AGENTS.md.tmpl) 落为目标项目根目录 **AGENTS.md**，根据实际目录和命令修改。已有文件只合并适用规则。以 [默认选项](assets/config/defaults.yaml) 为可覆盖建议，既有项目优先复用当前技术栈和锁文件。
 2. 模板首页仅有本地布局预览，注册表为空。按用户产品替换布局、文案、路由、样式和测试，不能将模板当成固定业务。没有模拟需求时跳过 mock/、评审样式和评审测试。不要批量复制 optional/，只引入实际会用到的文件和依赖。
 3. 先查组件清单和源码。路由 View 负责编排，即便文件较短也要拆出独立列表、编辑器和弹窗，复杂逻辑收进组合式函数。所有自有样式统一放 src/assets/style/，Vue 文件只引用外部样式。
-4. 将当前项目的视觉决定写入 DESIGN.md，公共组件写入 docs/components.md，进度及证据写入 docs/project-status.md。实际存在数据交互时按范围维护接口资料。交付项目 README，列明真实可用的命令、环境和发布目录。开发只用 `pnpm dev`。开发和构建共用 `mock/routes.ts`，按 HTTP 方法和相对路径匹配，未登记的请求默认走真实接口。不设全局数据源开关或另设启动命令。
+4. 将当前项目的视觉决定写入 DESIGN.md，公共组件写入 docs/components.md，进度及证据写入 docs/project-status.md。实际存在数据交互时按范围维护接口资料。交付项目 README，列明三份配置、实际命令和各自的输出目录。开发只用 `pnpm dev`。开发和构建共用 `mock/routes.ts`，按 HTTP 方法和相对路径匹配，未登记的请求默认走真实接口。不设全局数据源开关或另设启动命令。
 
 按 [验收说明](references/verification.md) 检查本次交付。说明数据来源、修改范围、复用与拆分决定、实际验证和未确认项。

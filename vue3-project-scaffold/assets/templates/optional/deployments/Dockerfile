@@ -5,7 +5,7 @@ RUN npm install --global pnpm@${PNPM_VERSION}
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 RUN pnpm install --frozen-lockfile
 COPY . .
-ARG VITE_API_BASE_URL=/api
+ARG VITE_API_BASE_URL
 RUN pnpm build
 
 FROM nginx:alpine

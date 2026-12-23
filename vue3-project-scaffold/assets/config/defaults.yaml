@@ -10,16 +10,16 @@ data_source:
   default: real
   scope: operation
   mock_registry: mock/routes.ts
-  dev_command: pnpm dev
-  build_command: pnpm build
-  production_output: dist
   temporary_directory: mock
   fallback: false
   storage: memory
   review: false
-  staging_output: dist-staging
   roles: []
   resources: []
+environments:
+  development: { file: .env.development, command: pnpm dev }
+  test: { file: .env.test, command: pnpm build:test, output: dist-test }
+  production: { file: .env.production, command: pnpm build, output: dist }
 style_root: src/assets/style
 style_format: scss
 instructions: AGENTS.md

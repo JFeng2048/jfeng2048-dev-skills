@@ -9,8 +9,7 @@ export default defineConfig({
     { name: 'mobile', use: { viewport: { width: 375, height: 812 } } },
   ],
   webServer: {
-    command: 'pnpm exec vite --host 127.0.0.1 --port 4173 --strictPort',
+    command: 'pnpm exec vite --mode test --host 127.0.0.1 --port 4173 --strictPort',
     url: baseURL,
-    env: { VITE_API_BASE_URL: '/api' },
   },
 })

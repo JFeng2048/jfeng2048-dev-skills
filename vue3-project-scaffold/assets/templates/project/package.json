@@ -8,8 +8,8 @@
   },
   "scripts": {
     "dev": "vite",
+    "build:test": "vite build --mode test --outDir dist-test",
     "build": "vite build",
-    "build:staging": "vite build --mode staging --outDir dist-staging",
     "preview": "vite preview",
     "lint": "eslint .",
     "lint:style": "stylelint \"src/assets/style/**/*.scss\"",
@@ -17,7 +17,7 @@
     "typecheck": "vue-tsc --noEmit",
     "test": "vitest run",
     "test:e2e": "playwright test",
-    "check": "pnpm lint && pnpm lint:style && pnpm typecheck && pnpm test && pnpm build"
+    "check": "pnpm lint && pnpm lint:style && pnpm typecheck && pnpm test && pnpm build:test && pnpm build"
   },
   "dependencies": {
     "axios": "^1.13.0",

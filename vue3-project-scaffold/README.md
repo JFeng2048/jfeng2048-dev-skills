@@ -53,14 +53,19 @@ routes.set('POST /items', createItem)
 
 此时 `GET /api/items?page=2` 直接访问后端，`POST /api/items` 调用项目自己的 `createItem` 模拟处理器。使用 [资源工厂](assets/templates/project/mock/resource.ts) 时，显式指定 `operations: ['create']`。接口接通时删除对应操作，不等待其他接口，也不用修改页面或切换环境。
 
-### 构建和发布
+### 开发、测试和生产环境
 
-| 用途 | 命令 | 输出 |
-| --- | --- | --- |
-| 开发与联调 | `pnpm dev` | 一个开发服务 |
-| 原型或正式构建 | `pnpm build` | `dist/` |
-| 预发布构建 | `pnpm build:staging` | `dist-staging/` |
-| 预览构建结果 | `pnpm preview` | 读取 `dist/` |
+生成的项目根目录包含三份环境配置。每份文件都定义 `VITE_API_BASE_URL`，分别对应各自的服务地址。
+
+| 环境 | 配置文件 | 命令 | 输出 |
+| --- | --- | --- | --- |
+| 开发 | [`.env.development`](assets/templates/project/.env.development) | `pnpm dev` | 本地开发服务 |
+| 测试 | [`.env.test`](assets/templates/project/.env.test) | `pnpm build:test` | `dist-test/` |
+| 生产 | [`.env.production`](assets/templates/project/.env.production) | `pnpm build` | `dist/` |
+
+没有提供服务地址时，三份配置默认使用同源 `/api`。跨域部署时把对应文件的值改为该环境的完整 API 地址。需要本机覆盖时可使用 `.env.development.local` 等文件，Git 会忽略本地覆盖文件。所有 `VITE_` 变量都可能出现在浏览器里，请勿写入密钥。
+
+修改配置后重启开发服务或重新构建。Vitest 和 Playwright 都使用测试环境。运行 `pnpm preview --outDir dist-test` 预览测试包，运行 `pnpm preview` 预览生产包。预览直接使用构建时写入的配置。
 
 开发和构建共用同一份接口清单。**剩余 Mock 数据会随构建公开，未登记的写操作会请求真实服务。** 发布前核对清单和目标地址。无后端演示需要登记所有演示操作，使用可公开的脱敏数据。相对路径静态托管可用 `pnpm build --base ./`，配合 Hash 路由。详见 [数据来源与联调](references/integration.md)。
 
